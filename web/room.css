@@ -1,0 +1,39 @@
+/* The look the two bingo games share: players, talking lights, called number, menus and waiting room. */
+body { overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+main { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px max(12px, env(safe-area-inset-bottom)); }
+#top { width: 100%; max-width: 600px; display: flex; gap: 8px; align-items: flex-start; }
+#players { padding: 6px 4px; border-radius: 18px; background: rgba(24, 25, 44, .82); flex: 1; min-width: 0; display: flex; justify-content: center; gap: 4px; }
+#tools { display: flex; flex-direction: column; gap: 4px; } #tools .btn { background: rgba(24, 25, 44, .82); width: 40px; min-height: 40px; }
+#mic.off, #lobbyMic.off { color: var(--rose); }
+.player { flex: 1 1 0; min-width: 0; max-width: 92px; text-align: center; padding-top: 4px; color: var(--dim); }
+.player.turn { color: var(--text); } .player.away { opacity: .4; }
+.player b { display: block; margin-top: 4px; font: 700 13px/1.3 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player .left { font: 500 13px/1.3 var(--font); font-variant-numeric: tabular-nums; }
+.face { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--c); color: #1b1a3d; font: 700 17px/1 var(--font); font-style: normal; box-shadow: 0 0 0 0 var(--good); transition: box-shadow .12s; }
+.turn .face { outline: 2px solid var(--gold); outline-offset: 3px; }
+.talk .face { box-shadow: 0 0 0 5px var(--good); }
+.face svg { position: absolute; right: -5px; bottom: -4px; width: 18px; height: 18px; padding: 3px; border-radius: 50%; background: var(--bg); fill: none; stroke: var(--good); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; display: none; }
+.done .face .tick, .muted .face .hush { display: block; } .face .hush { stroke: var(--rose); right: auto; left: -5px; }
+#say { width: min(100%, 420px); text-align: center; padding: 2px 12px 10px; border-radius: 16px; background: rgba(24, 25, 44, .82); }
+#line { font: 700 19px/42px var(--font); min-height: 42px; white-space: nowrap; }
+#line em { display: inline-block; margin: 0 4px; color: var(--gold); font: 800 36px/42px var(--font); vertical-align: top; }
+#clock { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+#clock i { display: block; height: 100%; width: 100%; background: var(--gold); transform-origin: 0 50%; }
+.cover { position: fixed; inset: 0; z-index: 5; display: flex; padding: 16px; overflow: auto; }
+#over { background: rgba(10, 11, 26, .7); }
+.box { margin: auto; max-width: 380px; display: flex; flex-direction: column; gap: 12px; }
+.how { color: var(--dim); } label { font-weight: 700; font-size: 15px; margin-bottom: -5px; }
+#code { text-transform: uppercase; } #code::placeholder { text-transform: none; }
+.group { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.group h2 { font: 700 17px/1.2 var(--font); } .group small { font: 500 14px/1 var(--font); color: var(--dim); margin-left: 4px; }
+.pair { display: flex; gap: 8px; } .pair .seg { flex: 1 0 auto; }
+.note { font-size: 15px; color: var(--rose); } .note:empty { display: none; }
+#roomCode { font: 800 46px/1 var(--font); letter-spacing: .1em; color: var(--gold); user-select: text; -webkit-user-select: text; }
+#seats { display: flex; gap: 6px; min-height: 74px; }
+#ranks { display: grid; gap: 10px; margin: 4px 0 8px; } #ranks li { display: flex; align-items: center; gap: 12px; color: var(--dim); } #ranks li:first-child { color: var(--text); } #ranks b { flex: 1; font-weight: 700; }
+@media (max-width: 350px) { .face { width: 34px; height: 34px; } #line { font-size: 17px; } .box { padding: 18px 16px; } .pair .seg button { padding: 0 8px; } }
+/* phone on its side */
+@media (orientation: landscape) and (max-height: 620px) {
+  #menu .box { max-width: 700px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; padding: 16px 22px; }
+  #menu .title, .how, #menuNote, #menu #name { grid-column: 1 / -1; } #menu .title { font-size: 24px; } #menu label { display: none; }
+}

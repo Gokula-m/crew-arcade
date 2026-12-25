@@ -1,0 +1,25 @@
+@import url("../../room.css");
+/* Layout: players, the called number, the pyramid and the number pad share one screen.
+   --bw / --bh are the brick size: as big as the width and the leftover height allow. --n is the pyramid's size. */
+:root { --n: 10; --bw: min((100vw - 20px) / var(--n), 60px); --bh: min(var(--bw) * 1.2, (100vh - 322px) / var(--n), 44px); }
+@supports (height: 100dvh) { :root { --bh: min(var(--bw) * 1.2, (100dvh - 322px) / var(--n), 44px); } }
+#pyramid { flex: none; }
+.rowb { display: flex; justify-content: center; }
+.brick { position: relative; width: var(--bw); height: var(--bh); padding: 1.5px; border: 0; background: none; cursor: pointer; font: 700 calc(min(var(--bh), var(--bw)) * .5)/1 var(--font); color: #3a2410; touch-action: none; }
+.brick span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: calc(var(--bh) * .16); background: #f6c25b; transition: background .2s, color .2s; }
+.brick svg { position: absolute; inset: 18%; width: 64%; height: 64%; fill: none; stroke: #c9a27a; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 130; stroke-dashoffset: 130; }
+.brick.off span { background: rgba(24, 25, 44, .8); color: #8f86a0; } .brick.off svg { stroke-dashoffset: 0; }
+.brick:focus-visible { outline-offset: -2px; }
+#pad { width: min(100%, 420px); min-height: 108px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; align-content: end; }
+#pad .btn { position: relative; min-height: 50px; padding: 0; font-size: 20px; background: rgba(47, 50, 78, .94); }
+#pad .btn small { position: absolute; right: 7px; top: 5px; font: 500 11px/1 var(--font); color: var(--dim); }
+#pad.wait .btn { opacity: .7; cursor: default; }
+@media (prefers-reduced-motion: no-preference) { .brick svg { transition: stroke-dashoffset .3s ease-out; } .brick.no span { animation: shake .3s; } }
+@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+/* phone on its side: pyramid on the right */
+@media (orientation: landscape) and (max-height: 620px) {
+  :root { --bw: min((100vw - 330px) / var(--n), 56px); --bh: min((100vh - 20px) / var(--n), 44px); }
+  main { display: grid; grid-template: "top pyr" auto "say pyr" auto "pad pyr" auto / 300px 1fr; align-content: space-evenly; justify-items: center; gap: 8px 14px; }
+  #top { grid-area: top; } #say { grid-area: say; } #pad { grid-area: pad; } #pyramid { grid-area: pyr; align-self: center; }
+}
+.hero::before { background-image: url(../../covers/pyramid-bingo.svg); }

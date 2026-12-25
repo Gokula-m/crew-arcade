@@ -1,0 +1,106 @@
+@import url("ui.css");
+h1:focus { outline: none; }
+a { color: inherit; text-decoration: none; }
+.view { position: relative; }
+
+/* ---- landing page: a live scene, then one band per game with a real clip ---- */
+#home { overflow: hidden; }
+#home .btn { min-height: 56px; padding: 12px 28px; font-size: 18px; border-radius: 20px; }
+#hero { position: relative; height: 100vh; height: 100svh; min-height: 540px; display: flex; flex-direction: column; align-items: center; padding: 13vh 20px 0; gap: 12px; text-align: center; color: #fff; text-shadow: 0 2px 14px rgba(20, 12, 40, .65); }
+#heroScene { position: absolute; inset: 0; width: 100%; height: 100%; }
+#hero > :not(canvas) { position: relative; }
+#hero h1 { font: 800 clamp(50px, 13vw, 120px)/.95 var(--font); letter-spacing: -.04em; }
+#hero > p { font: 700 clamp(18px, 2.4vw, 24px)/1.3 var(--font); }
+#hero .btn { width: min(100%, 270px); text-shadow: none; } #hero .main { margin-top: 10px; } #scenery { background: rgba(24, 25, 44, .85); }
+#hero > #quip { position: absolute; left: 16px; top: 0; max-width: 210px; padding: 10px 14px; border-radius: 16px; background: #fff; color: #23264a; font: 700 15px/1.3 var(--font); text-shadow: none; text-align: left; }
+#quip::after { content: ""; position: absolute; left: 34px; top: 100%; border: 9px solid transparent; border-top-color: #fff; border-bottom: 0; } #quip.right::after { left: auto; right: 34px; }
+
+.demo { position: relative; margin-top: -4vw; padding: calc(4vw + 56px) 24px calc(4vw + 56px); background: color-mix(in srgb, var(--c) 86%, #0b0b1c); clip-path: polygon(0 4vw, 100% 0, 100% 100%, 0 100%); color: #fff; display: flex; flex-direction: column; align-items: center; gap: 36px; }
+.demo:nth-child(even) { clip-path: polygon(0 0, 100% 4vw, 100% 100%, 0 100%); }
+.demo .words { max-width: 440px; } .demo h2 { font: 800 clamp(38px, 6vw, 60px)/1 var(--font); letter-spacing: -.03em; }
+.demo .joke { font: 700 clamp(20px, 2.6vw, 26px)/1.25 var(--font); margin: 12px 0 10px; } .demo .how { font-size: 17px; line-height: 1.5; } .demo small { display: block; font: 700 15px/1.3 var(--font); margin: 14px 0 20px; }
+.demo .btn { background: #fff; color: #1d2040; } .demo .btn:hover { background: #e9ebf8; }
+.phone { position: relative; width: min(66vw, 280px); flex: none; }
+.phone video { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border: 9px solid #14152a; border-radius: 36px; background: #14152a; box-shadow: 0 22px 44px rgba(10, 8, 28, .35); }
+.phone img { position: absolute; bottom: -22px; left: -84px; width: 170px; height: 150px; object-fit: contain; object-position: 50% 100%; transform-origin: 50% 100%; }
+.demo:nth-child(even) .phone img { left: auto; right: -84px; }
+
+#finish { text-align: center; padding: 72px 20px 88px; } #finish h2 { font: 800 clamp(28px, 5vw, 48px)/1.1 var(--font); letter-spacing: -.02em; margin: 26px auto; max-width: 14em; text-wrap: balance; }
+#crew { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 10px; max-width: 760px; margin: auto; } #crew img { width: 29%; max-width: 116px; height: 104px; object-fit: contain; object-position: 50% 100%; }
+@media (min-width: 800px) {
+  .demo { flex-direction: row; justify-content: center; gap: clamp(100px, 13vw, 190px); padding-top: calc(4vw + 64px); } .demo:nth-child(even) { flex-direction: row-reverse; }
+  .phone { width: 290px; } .phone img { width: 230px; height: 200px; left: -130px; } .demo:nth-child(even) .phone img { right: -130px; }
+}
+@media (prefers-reduced-motion: no-preference) { .phone img { animation: wobble 1.1s ease-in-out infinite alternate; } }
+@keyframes wobble { from { transform: rotate(-5deg); } to { transform: rotate(5deg) scaleY(.96); } }
+
+/* ---- lobby: games, scores, me ---- */
+#lobby { max-width: 1080px; margin: auto; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(104px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+#who { display: inline-flex; align-items: center; gap: 12px; border: 0; padding: 0; background: none; color: var(--text); font: 700 17px/1 var(--font); cursor: pointer; }
+#who span { padding: 10px 16px; border-radius: 20px; background: var(--panel); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar { display: block; width: 52px; height: 52px; border-radius: 50%; overflow: hidden; flex: none; } .avatar svg { display: block; width: 100%; height: 100%; }
+#quick { display: flex; margin: 22px 0 26px; }
+#quick button { flex: 1; border: 0; background: none; color: var(--text); font: 500 15px/1.2 var(--font); cursor: pointer; padding: 4px; border-radius: 16px; }
+#quick svg { display: block; width: 50px; height: 50px; margin: 0 auto 8px; transition: transform .15s; } #quick button:hover svg { transform: translateY(-3px); }
+.head { font: 800 32px/1.1 var(--font); letter-spacing: -.02em; margin: 0 0 22px; }
+
+#list { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 12px; }
+#list li:nth-child(-n+2) { grid-column: span 2; }
+.card { position: relative; display: flex; flex-direction: column; justify-content: center; height: clamp(116px, 31vw, 150px); padding: 14px 0 6px 18px; border-radius: 22px; color: #fff; transition: transform .15s; }
+.card:hover { transform: translateY(-3px); } .card:active { transform: scale(.98); }
+.card .shape { position: absolute; inset: 0; width: 100%; height: 100%; }
+.card .art { position: absolute; inset: 0; clip-path: inset(-60px 0 0 0 round 0 0 22px 0); }
+.card .art img { position: absolute; right: 0; bottom: 0; height: 114%; width: 66%; object-fit: contain; object-position: 100% 100%; }
+.card h2 { position: relative; font: 800 clamp(18px, 5vw, 22px)/1.15 var(--font); max-width: 5.5em; }
+.card small { position: relative; font: 500 14px/1.3 var(--font); margin-top: 4px; max-width: 45%; }
+.card .tag { position: absolute; left: 0; top: -9px; padding: 5px 12px; border-radius: 14px 14px 14px 0; background: #e2573f; font: 700 13px/1.1 var(--font); }
+#list li:nth-child(-n+2) .card h2 { max-width: none; font-size: clamp(22px, 6vw, 26px); }
+
+#best { display: grid; gap: 10px; } #best a { display: flex; align-items: center; gap: 14px; padding: 10px 18px 10px 10px; border-radius: 18px; background: var(--panel); }
+#best a:hover { background: var(--raise); }
+#best i { flex: none; width: 60px; height: 60px; border-radius: 14px; background: var(--c); display: grid; place-items: end center; overflow: hidden; } #best img { width: 56px; height: 56px; object-fit: contain; object-position: 50% 100%; }
+#best b { flex: 1; font-weight: 700; } #best em { font-style: normal; font-weight: 700; color: var(--gold); text-align: right; } #best em.none { color: var(--dim); font-weight: 500; }
+
+#tab-me { max-width: 460px; } #tab-me label, #tab-me h2 { display: block; font: 700 16px/1.3 var(--font); margin: 0 0 8px; } #tab-me h2 { margin-top: 24px; }
+#faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+#faces button { border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; aspect-ratio: 1; } #faces .avatar { width: 100%; height: 100%; }
+#faces button[aria-pressed=true] { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--gold); }
+
+#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: space-around; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); background: #181926; }
+#tabs a { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 76px; padding: 5px 8px; border-radius: 14px; color: #9496ae; font: 700 13px/1.2 var(--font); }
+#tabs svg { width: 28px; height: 28px; fill: currentColor; } #tabs a[aria-current] { color: #6cc4f5; }
+
+/* ---- create or join a room ---- */
+dialog .seg button { padding: 0 6px; }
+dialog { border: 0; margin: auto; max-width: 360px; width: calc(100% - 32px); } dialog::backdrop { background: rgba(6, 7, 14, .7); }
+dialog form { display: flex; flex-direction: column; gap: 14px; } #roomCode { text-transform: uppercase; letter-spacing: .1em; } #roomCode::placeholder { text-transform: none; letter-spacing: 0; }
+#roomNote { color: var(--rose); font-size: 15px; } #roomNote:empty { display: none; }
+
+/* ---- playing ---- */
+#player { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+#player header { flex: none; display: flex; align-items: center; gap: 10px; padding: max(6px, env(safe-area-inset-top)) 10px 6px; }
+#player h1 { font: 700 17px/1.2 var(--font); }
+#player .btn.round { width: 40px; min-height: 40px; background: none; }
+#frame { flex: 1; min-height: 0; } #frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+
+/* narrow cards (phones, and four across on desktop): words at the top, character below them */
+@media (max-width: 699px), (min-width: 960px) {
+  #list li:nth-child(n+3) .card { justify-content: flex-start; height: clamp(136px, 41vw, 200px); padding: 20px 0 0 16px; }
+  #list li:nth-child(n+3) .card .art img { width: 60%; height: 66%; } .card small { max-width: none; white-space: nowrap; }
+}
+@media (min-width: 700px) {
+  #lobby { padding: 24px 28px 48px; }
+  #tabs { position: absolute; top: 18px; left: auto; right: 0; bottom: auto; background: none; padding: 0 20px; gap: 4px; }
+  #tabs a { flex-direction: row; gap: 8px; font-size: 15px; padding: 10px 14px; } #tabs a[aria-current] { background: var(--panel); }
+  #quick { max-width: 420px; }
+  .card { height: 168px; } #list { gap: 26px 16px; } .card .art img { height: 116%; }
+  #faces { grid-template-columns: repeat(6, 1fr); } #tab-me { max-width: 640px; }
+}
+@media (min-width: 960px) { #list { grid-template-columns: repeat(4, 1fr); } .card { height: 190px; } .card h2 { font-size: 25px; } #best { grid-template-columns: 1fr 1fr; } }
+/* phone on its side */
+@media (max-height: 500px) and (orientation: landscape) {
+  #hero { min-height: 340px; padding-top: 20px; gap: 6px; } #hero h1 { font-size: 46px; } #hero .btn { min-height: 44px; padding: 8px 20px; } #hero .main { margin-top: 2px; }
+  #player { flex-direction: row; }
+  #player header { flex-direction: column; padding: 8px 6px 8px max(6px, env(safe-area-inset-left)); }
+  #player h1 { writing-mode: vertical-rl; font-size: 14px; color: var(--dim); }
+}

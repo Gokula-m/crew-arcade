@@ -1,0 +1,34 @@
+@import url("../../room.css");
+/* Layout: players, the called number, the BINGO letters and the card share one screen. --cell is one square of the card. */
+:root { --cell: min((100vw - 52px) / 5, (100vh - 330px) / 5, 82px); }
+@supports (height: 100dvh) { :root { --cell: min((100vw - 52px) / 5, (100dvh - 330px) / 5, 82px); } }
+main { justify-content: center; gap: 12px; }
+#card { padding: 12px; border-radius: 22px; background: rgba(24, 25, 44, .92); }
+#letters, #grid { display: grid; grid-template-columns: repeat(5, var(--cell)); gap: 4px; }
+#letters { margin-bottom: 10px; }
+#letters button { position: relative; height: 50px; padding: 0; border: 0; border-radius: 12px; background: none; color: #8b8fb0; font: 800 34px/1 var(--font); }
+#letters .earned { background: var(--gold); color: #3a2410; cursor: pointer; }
+#letters .struck { background: rgba(105, 210, 199, .18); color: var(--aqua); }
+#grid button { position: relative; height: var(--cell); padding: 0; border: 0; border-radius: calc(var(--cell) * .18); background: #eef0fb; color: #23264a; font: 700 calc(var(--cell) * .42)/1 var(--font); font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; }
+#grid .empty { background: var(--raise); } #grid .picked { outline: 3px solid var(--gold); outline-offset: -3px; }
+#grid .off { background: #3b4070; color: #a3a8cc; cursor: default; } #grid .line { background: #1f7f88; color: #fff; }
+#card svg { position: absolute; inset: 14%; width: 72%; height: 72%; fill: none; stroke: #ff8fa6; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 140; stroke-dashoffset: 140; pointer-events: none; }
+#card .struck svg, #card .off svg { stroke-dashoffset: 0; } #grid .line svg { stroke: #ffcb57; }
+#grid button:focus-visible { outline-offset: -3px; }
+#setup { display: flex; gap: 10px; width: min(100%, 420px); } #setup .btn { flex: 1; padding: 10px 8px; }
+.player .left { letter-spacing: .06em; color: var(--aqua); font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  #card svg { transition: stroke-dashoffset .3s ease-out; } #grid .no { animation: shake .3s; }
+  #letters .earned { animation: glow .9s ease-in-out infinite alternate; }
+}
+@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes glow { to { box-shadow: 0 0 0 5px rgba(255, 203, 87, .35); } }
+@media (max-aspect-ratio: 10/16) { main { justify-content: flex-start; } }
+/* phone on its side: card on the right */
+@media (orientation: landscape) and (max-height: 620px) {
+  :root { --cell: min((100vh - 104px) / 5, (100vw - 380px) / 5); }
+  main { display: grid; grid-template: "top card" auto "say card" auto "set card" auto / 300px auto; align-content: center; justify-content: center; justify-items: center; gap: 14px 20px; }
+  #top { grid-area: top; } #say { grid-area: say; } #setup { grid-area: set; } #card { grid-area: card; align-self: center; padding: 8px; }
+  #letters { margin-bottom: 6px; } #letters button { height: 40px; font-size: 26px; }
+}
+.hero::before { background-image: url(../../covers/bingo.svg); }

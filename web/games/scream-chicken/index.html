@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scream Chicken</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="../../ui.css">
+<style>
+/* Layout: the game fills the screen; score, tips and panels float over it. */
+body { overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+#wrap, #stage, #cam, #cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+#cam { object-fit: cover; transform: scaleX(-1); display: none; }
+#cv { display: block; }
+#hud { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(50vw, 220px); text-align: center; pointer-events: none; text-shadow: 0 1px 6px rgba(20,12,40,.7); }
+#time { font: 800 34px/1 var(--font); font-variant-numeric: tabular-nums; }
+#prog { height: 4px; margin-top: 10px; border-radius: 2px; background: rgba(20,12,40,.45); }
+#prog i { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--gold); }
+#overlay { position: absolute; inset: 0; z-index: 2; display: flex; padding: 16px; overflow: auto; touch-action: pan-y; }
+.box { margin: auto; max-width: 350px; display: flex; flex-direction: column; gap: 14px; }
+.sub { color: var(--dim); }
+.sub.score { color: var(--text); font-size: 18px; }
+.rules { display: grid; gap: 10px; margin: 2px 0 6px; }
+.rules b { display: block; font-weight: 700; } .rules li { color: var(--dim); font-size: 15px; line-height: 1.35; } .rules b { color: var(--text); font-size: 16px; }
+.ghost[aria-pressed="true"] { color: var(--gold); }
+#note { font-size: 15px; color: var(--rose); }
+#note:empty { display: none; }
+#bar { position: absolute; z-index: 1; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(88vw, 360px); }
+#sens { display: none; align-items: center; gap: 12px; padding: 8px 16px; background: rgba(20,22,46,.8); border-radius: 12px; font-size: 14px; color: var(--dim); }
+#sens input { flex: 1; min-width: 0; height: 28px; accent-color: var(--gold); touch-action: pan-x; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .box { max-width: 620px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; align-items: center; padding: 18px 22px; }
+  .box .rules { grid-column: 1; grid-row: 2 / 6; } #time { font-size: 26px; } #hud { top: 8px; } #bar { left: auto; right: 12px; transform: none; width: 250px; bottom: 8px; }
+}
+.hero::before { background-image: url(../../covers/scream-chicken.svg); }
+</style>
+</head>
+<body style="--main: #648f33">
+
+<div id="wrap">
+  <div id="stage">
+    <video id="cam" playsinline muted></video>
+    <canvas id="cv"></canvas>
+    <div id="hud" hidden><div id="time">0.00</div><div id="prog"><i></i></div></div>
+    <div id="overlay">
+      <div class="box hero" id="panel"></div>
+    </div>
+  </div>
+</div>
+<div id="bar">
+  <div id="sens"><label for="gain">Mic sensitivity</label><input id="gain" type="range" min="2" max="14" step="0.5" value="6"></div>
+</div>
+
+<script src="../../scenes.js"></script>
+<script>
+(function () {
+  "use strict";
+  // W, TOP, H and CX describe the visible part of the world; resize() fits them to the screen.
+  var W = 360, TOP = 0, H = 640, GROUND = 400, WATER = 575, CX = 100;
+  var LOW = 0.15, HIGH = 0.55;
+  var GRAV = 1500, JUMP_V = 600, WALK = 120, RUN = 190;
+
+  var cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+  var wrapEl = document.getElementById("wrap");
+  var overlay = document.getElementById("overlay"), panel = document.getElementById("panel");
+  var timeEl = document.getElementById("time"), progEl = document.querySelector("#prog i"), hudEl = document.getElementById("hud");
+  var sensBox = document.getElementById("sens"), gainEl = document.getElementById("gain");
+  var camEl = document.getElementById("cam");
+  var scale = 1, dpr = 1;
+
+  // ---------- storage ----------
+  function getBest() { try { var v = parseFloat(localStorage.getItem("scream-chicken-best")); return isFinite(v) ? v : null; } catch (e) { return null; } }
+  function setBest(v) { try { localStorage.setItem("scream-chicken-best", String(v)); } catch (e) {} }
+
+  // ---------- input ----------
+  var micOn = false, ac = null, analyser = null, buf = null;
+  var holdTalk = false, holdScream = false, keyTalk = false, keyScream = false;
+  var level = 0;
+  var camOn = false, camStream = null;
+
+  function bindHold(btn, set) {
+    btn.addEventListener("pointerdown", function (e) { e.preventDefault(); set(true); btn.classList.add("on"); try { btn.setPointerCapture(e.pointerId); } catch (x) {} });
+    function up() { set(false); btn.classList.remove("on"); }
+    btn.addEventListener("pointerup", up); btn.addEventListener("pointercancel", up); btn.addEventListener("lostpointercapture", up);
+  }
+  window.addEventListener("keydown", function (e) {
+    if (e.code === "Space") { keyTalk = true; e.preventDefault(); }
+    if (e.code === "ArrowUp") { keyScream = true; e.preventDefault(); }
+    if ((e.code === "Enter") && state !== "play" && !overlay.hidden) { var p = panel.querySelector("button.primary"); if (p) p.click(); }
+  });
+  window.addEventListener("keyup", function (e) {
+    if (e.code === "Space") keyTalk = false;
+    if (e.code === "ArrowUp") keyScream = false;
+  });
+
+  function startMic() {
+    var note = document.getElementById("note");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (note) note.textContent = "This game needs a microphone, and this browser page cannot use one. Open it on localhost or an https address.";
+      return Promise.resolve(false);
+    }
+    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+      .then(function (stream) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        ac = new AC();
+        var src = ac.createMediaStreamSource(stream);
+        analyser = ac.createAnalyser(); analyser.fftSize = 1024;
+        src.connect(analyser);
+        buf = new Float32Array(analyser.fftSize);
+        micOn = true; return true;
+      })
+      .catch(function () {
+        if (note) note.textContent = "The microphone is blocked. Allow it for this app in your settings, then try again.";
+        return false;
+      });
+  }
+  function readLevel(dt) {
+    var target = 0;
+    if (micOn && analyser) {
+      analyser.getFloatTimeDomainData(buf);
+      var s = 0; for (var i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+      var rms = Math.sqrt(s / buf.length);
+      target = Math.min(1, rms * parseFloat(gainEl.value));
+    } else {
+      if (holdScream || keyScream) target = 0.85;
+      else if (holdTalk || keyTalk) target = 0.35;
+    }
+    var k = target > level ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 9);
+    level += (target - level) * k;
+  }
+
+  async function toggleCam(btn) {
+    if (camOn) {
+      camOn = false; camEl.style.display = "none";
+      if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
+      btn.setAttribute("aria-pressed", "false"); return;
+    }
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+      camEl.srcObject = camStream; await camEl.play();
+      camOn = true; camEl.style.display = "block"; btn.setAttribute("aria-pressed", "true");
+    } catch (e) {
+      var note = document.getElementById("note");
+      if (note) note.textContent = "The camera is not available here.";
+    }
+  }
+
+  // ---------- level ----------
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var plats = [], bridges = [], spikes = [], flagX = 0, endX = 0;
+  function buildLevel() {
+    var r = rng(11); plats = []; bridges = []; spikes = [];
+    var x = -500;
+    plats.push({ x: x, w: 860 }); x += 860;
+    for (var i = 0; i < 20; i++) {
+      var bridge = r() < 0.28 && i > 1;
+      var gap = bridge ? 150 + r() * 80 : 72 + r() * 38;
+      if (bridge) bridges.push({ x: x - 6, w: gap + 12 });
+      x += gap;
+      var w = 170 + r() * 170;
+      plats.push({ x: x, w: w });
+      if (i >= 1 && w >= 200 && r() < 0.65) spikes.push(x + 80 + r() * (w - 160));
+      x += w;
+    }
+    var last = plats[plats.length - 1];
+    endX = last.x + last.w; flagX = endX - 190; GX = endX - 60;
+  }
+  buildLevel();
+
+  // ---------- game state ----------
+  var state = "menu"; // menu | play | dead | won
+  var walkHold = 0, wonStage = 0, cookT = 0, hopT = 0, hopX = 0, GX; // GX is already set by buildLevel(), do not reset it
+  var c, t, deadT, hazards, spears, nextHazard, hr, jumpArmed, stepPhase, wave = 0, splash = null;
+  function reset() {
+    c = { x: 0, y: GROUND, vy: 0, ground: true, hit: false };
+    t = 0; deadT = 0; hazards = []; spears = []; hr = rng(5); nextHazard = 4;
+    jumpArmed = true; stepPhase = 0; splash = null;
+    walkHold = 0; wonStage = 0; cookT = 0; hopT = 0;
+  }
+  reset();
+
+  function supported(x) {
+    var a = x - 11, b = x + 11, i;
+    for (i = 0; i < plats.length; i++) if (b > plats[i].x && a < plats[i].x + plats[i].w) return true;
+    for (i = 0; i < bridges.length; i++) if (b > bridges[i].x && a < bridges[i].x + bridges[i].w) return true;
+    return false;
+  }
+  function kill(knock) {
+    if (state !== "play") return;
+    state = "dead"; deadT = 0;
+    if (knock) { c.hit = true; c.vy = -320; c.ground = false; }
+  }
+  function spawnHazard() {
+    var roll = hr();
+    if (roll < 0.35) hazards.push({ x: c.x + W + 20, y: GROUND - 22, a: 0 });
+    else if (roll < 0.7) hazards.push({ x: c.x + W + 20, y: GROUND - 82, a: 0 });
+    else spears.push({ x: c.x + 170 + hr() * 90, t: 0, tip: 40 });
+  }
+
+  function update(dt) {
+    wave += dt;
+    readLevel(dt);
+    if (state === "play") {
+      t += dt;
+      timeEl.textContent = t.toFixed(2);
+      if (level >= LOW) walkHold = 0.4; else walkHold = Math.max(0, walkHold - dt);
+      var speedOn = walkHold > 0;
+      if (c.ground) {
+        if (level >= HIGH && jumpArmed) { c.vy = -JUMP_V; c.ground = false; jumpArmed = false; }
+        else if (speedOn) { c.x += WALK * dt; stepPhase += dt * 14; }
+      } else {
+        c.x += (level >= HIGH ? RUN : walkHold > 0 ? WALK : 0) * dt;
+      }
+      if (level < HIGH - 0.08) jumpArmed = true;
+      nextHazard -= dt;
+      if (nextHazard <= 0) { spawnHazard(); nextHazard = 3 + hr() * 2.2; }
+    } else if (state === "dead") {
+      deadT += dt;
+    } else if (state === "won") {
+      if (wonStage === 0) {
+        if (c.x < GX - 60) { c.x += WALK * dt; stepPhase += dt * 14; } else { wonStage = 1; hopT = 0; hopX = c.x; }
+      } else if (wonStage === 1) {
+        hopT += dt / 0.55; var u = Math.min(1, hopT);
+        c.x = hopX + (GX - hopX) * u; c.y = GROUND - 26 * u - 240 * u * (1 - u);
+        if (u >= 1) { wonStage = 2; cookT = 0; c.y = GROUND - 26; c.ground = true; }
+      } else {
+        cookT += dt;
+        if (cookT > 3.4 && overlay.hidden) showEnd(true);
+      }
+    }
+    if (state === "play" || state === "dead") {
+      if (!c.ground || state === "dead") {
+        var prevY = c.y;
+        c.vy += GRAV * dt; c.y += c.vy * dt;
+        if (!c.hit && c.vy >= 0 && prevY <= GROUND && c.y >= GROUND && supported(c.x)) { c.y = GROUND; c.vy = 0; c.ground = true; }
+      } else if (!supported(c.x)) { c.ground = false; }
+      if (c.y > WATER + 4 && !splash) splash = { x: c.x, t: 0 };
+      if (c.y > WATER + 60) { c.y = WATER + 60; c.vy = 0; }
+    }
+    if (splash) splash.t += dt;
+    if (state === "play") {
+      if (c.y > WATER) kill(false);
+      if (c.x >= flagX) { state = "won"; wonStage = 0; hazards = []; spears = []; timeEl.textContent = t.toFixed(2); }
+      for (var i = 0; i < spikes.length; i++) if (Math.abs(c.x - spikes[i]) < 15 && c.y > GROUND - 16) kill(true);
+      for (i = hazards.length - 1; i >= 0; i--) {
+        var h = hazards[i]; h.x -= 140 * dt; h.a += dt * 12;
+        if (h.x < c.x - CX - 40) { hazards.splice(i, 1); continue; }
+        var cxn = Math.max(c.x - 11, Math.min(h.x, c.x + 11)), cyn = Math.max(c.y - 40, Math.min(h.y, c.y));
+        if ((h.x - cxn) * (h.x - cxn) + (h.y - cyn) * (h.y - cyn) < 12 * 12) kill(true);
+      }
+      for (i = spears.length - 1; i >= 0; i--) {
+        var s = spears[i]; s.t += dt;
+        if (s.t > 1.2) { s.tip = Math.min(GROUND, s.tip + 1000 * dt); }
+        if (s.t > 1.2 + 0.7) { spears.splice(i, 1); continue; }
+        if (s.t > 1.2 && Math.abs(c.x - s.x) < 17 && c.y - 40 < s.tip) kill(true);
+      }
+    }
+    if (state === "dead" && deadT > 0.9 && overlay.hidden) showEnd(false);
+  }
+
+  // ---------- drawing ----------
+  var INK = "#1c1433";
+  var P = {
+    body: new Path2D("M-3-40H3a12 12 0 0 1 12 12v9a12 12 0 0 1-12 12h-6a12 12 0 0 1-12-12v-9a12 12 0 0 1 12-12z"),
+    shade: new Path2D("M-13-16q12 9 26 0a11 11 0 0 1-10 7.5H-4a11 11 0 0 1-9-7.5z"),
+    tail: new Path2D("M-13-31-24-38-23-30-26-27-14-17z"),
+    comb: new Path2D("M1-37a4 4 0 1 1 1-7 4 4 0 0 1 7 2 3.5 3.5 0 0 1 0 6z"),
+    wing: new Path2D("M-11-23q1 11 8 9 8-1 9-9-4 3-7 0-5 3-10 0z"),
+    wattle: new Path2D("M11-21a3 4 0 1 0 5 1z"),
+    beak: new Path2D("M12-33 23-30 12-24z"), beakOpen: new Path2D("M12-35 24-34 15-28 22-20 11-23z"),
+    cloud: new Path2D("M30 84a26 26 0 0 1 2-52 40 40 0 0 1 72-14 32 32 0 0 1 52 22 23 23 0 0 1 12 44z")
+  };
+  var scene = Scenes.next(), played = false, look = Scenes.LIST[scene];
+  function rr(x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  // Shapes are flat; only a few details are drawn as lines, which pass true.
+  function ink(w, line) { if (!line) return; ctx.strokeStyle = INK; ctx.lineWidth = w || 3; ctx.lineJoin = ctx.lineCap = "round"; ctx.stroke(); }
+  function mix(a, b, k) { return "rgb(" + Math.round(a[0] + (b[0] - a[0]) * k) + "," + Math.round(a[1] + (b[1] - a[1]) * k) + "," + Math.round(a[2] + (b[2] - a[2]) * k) + ")"; }
+  function label(s, x, y, size, fill) { ctx.font = '700 ' + size + 'px Figtree, sans-serif'; ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+
+  function drawSky(cam) { Scenes.draw(ctx, scene, { x: 0, y: TOP, w: W, h: H - TOP, hor: GROUND - 18 }, wave, cam + 1); }
+  function flames(x0, heat) {
+    for (var i = 0; i < 6; i++) {
+      var fx = x0 + 10 + i * 13, fh = (14 + 18 * Math.abs(Math.sin(wave * 8 + i * 1.7))) * heat, y = GROUND - 26;
+      [["#ff5a1f", 8, 1], ["#ffd21f", 4, 0.55]].forEach(function (f) {
+        ctx.fillStyle = f[0]; ctx.beginPath(); ctx.moveTo(fx - f[1], y); ctx.quadraticCurveTo(fx - f[1] * 0.5, y - fh * f[2] * 0.6, fx, y - fh * f[2]); ctx.quadraticCurveTo(fx + f[1] * 0.5, y - fh * f[2] * 0.6, fx + f[1], y); ctx.fill();
+      });
+    }
+  }
+  function drawGrillBack(cam) {
+    var x0 = GX - cam - 42; if (x0 > W + 60 || x0 < -140) return;
+    // checkered finish flag, so the goal reads from far away
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.rect(x0 - 40, GROUND - 130, 5, 130); ctx.fill(); ink(2.5);
+    for (var i = 0; i < 12; i++) { ctx.fillStyle = (i + (i / 4 | 0)) % 2 ? INK : "#fff"; ctx.fillRect(x0 - 34 + (i % 4) * 11, GROUND - 130 + (i / 4 | 0) * 11 + Math.sin(wave * 5 + i % 4) * 2, 11.5, 11.5); }
+    flames(x0, state === "won" && wonStage === 2 ? 1 + Math.min(1, cookT / 1.5) * 0.9 : 0.8);
+  }
+  function drawGrillFront(cam) {
+    var x0 = GX - cam - 42; if (x0 > W + 60 || x0 < -140) return;
+    ctx.fillStyle = "#e8344a"; rr(x0, GROUND - 24, 84, 24, 8); ctx.fill(); ink();
+    ctx.fillStyle = "rgba(255,255,255,.4)"; ctx.fillRect(x0 + 8, GROUND - 20, 68, 3);
+    ctx.fillStyle = "#ffd21f"; ctx.fillRect(x0 + 10, GROUND - 12, 64, 4);
+    ctx.beginPath(); ctx.moveTo(x0 - 4, GROUND - 26); ctx.lineTo(x0 + 88, GROUND - 26); ink(5, true);
+  }
+  function drawRoast(px, py) {
+    ctx.save(); ctx.translate(px, py);
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(33, -3, 4, 0, 7); ctx.arc(33, -11, 4, 0, 7); ctx.fill(); ink(2.5);
+    ctx.fillStyle = "#c56a22"; ctx.beginPath(); ctx.ellipse(21, -8, 11, 7, 0.2, 0, 7); ctx.fill(); ink(2.5);
+    ctx.fillStyle = "#e0893a"; ctx.beginPath(); ctx.ellipse(0, -17, 24, 17, 0, 0, 7); ctx.fill(); ink();
+    ctx.save(); ctx.clip(); ctx.strokeStyle = "rgba(80,30,6,.65)"; ctx.lineWidth = 3;
+    for (var i = -16; i <= 16; i += 9) { ctx.beginPath(); ctx.moveTo(i - 6, -36); ctx.lineTo(i + 6, 0); ctx.stroke(); }
+    ctx.restore();
+    ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.beginPath(); ctx.ellipse(-8, -27, 8, 3, -0.4, 0, 7); ctx.fill();
+    ctx.restore();
+    for (var s = 0; s < 3; s++) {
+      var k = ((cookT * 0.7 + s / 3) % 1), sy = py - 40 - k * 50, sx = px + (s - 1) * 14 + Math.sin(k * 8 + s) * 5;
+      ctx.fillStyle = "rgba(255,255,255," + (0.8 * (1 - k)) + ")"; ctx.beginPath(); ctx.arc(sx, sy, 6 + k * 9, 0, 7); ctx.fill();
+    }
+  }
+  function drawChicken(px, py, run, air, hit, tone) {
+    tone = tone || 0;
+    var loud = level >= LOW, white = mix([255, 255, 255], [205, 122, 44], tone);
+    if (!air && py <= GROUND) { ctx.fillStyle = "rgba(28,20,51,.22)"; ctx.beginPath(); ctx.ellipse(px, GROUND + 2, 19, 4, 0, 0, 7); ctx.fill(); }
+    ctx.save(); ctx.translate(px, py);
+    if (hit) ctx.rotate(0.5 + deadT * 4);
+    ctx.translate(0, -(run && !air ? Math.abs(Math.sin(stepPhase)) * 3 : Math.abs(Math.sin(wave * 3)) * (air ? 0 : 0.8)));
+    if (air && !hit) ctx.rotate(Math.max(-0.22, Math.min(0.22, c.vy / 2600)));
+    ctx.scale(1.12, 1.12); ctx.lineCap = ctx.lineJoin = "round";
+    var l1 = air ? 4 : (run ? Math.sin(stepPhase) * 6 : -1), l2 = air ? -4 : (run ? -Math.sin(stepPhase) * 6 : 1);
+    [["#ffb14d", 2.8]].forEach(function (q) { ctx.strokeStyle = q[0]; ctx.lineWidth = q[1]; ctx.beginPath(); ctx.moveTo(-5, -9); ctx.lineTo(-5 + l1, -1); ctx.lineTo(-1 + l1, -1); ctx.moveTo(5, -9); ctx.lineTo(5 + l2, -1); ctx.lineTo(9 + l2, -1); ctx.stroke(); });
+    function part(p, fill, w) { ctx.fillStyle = fill; ctx.fill(p); }
+    part(P.comb, "#f2646a", 2.4); part(P.tail, white, 2.4); part(P.body, white, 2.4); part(P.shade, mix([217, 228, 245], [160, 84, 24], tone));
+    if (tone > 0) { ctx.save(); ctx.clip(P.body); ctx.strokeStyle = "rgba(80,30,6," + tone * 0.6 + ")"; ctx.lineWidth = 2.5; for (var i = -34; i <= -12; i += 7) { ctx.beginPath(); ctx.moveTo(-16, i); ctx.lineTo(16, i); ctx.stroke(); } ctx.restore(); }
+    ctx.save(); if (air) { ctx.translate(-3, -20); ctx.rotate(Math.sin(wave * 32) * 0.5); ctx.translate(3, 20); } part(P.wing, white, 2.2); ctx.restore();
+    part(P.wattle, "#f2646a", 2); part(loud || hit ? P.beakOpen : P.beak, "#ffb14d", 2.4);
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(6, -32, 4, 4.8, 0, 0, 7); ctx.fill(); ink(2);
+    ctx.beginPath();
+    if (hit || state === "dead") { ctx.moveTo(4, -34); ctx.lineTo(8, -30); ctx.moveTo(8, -34); ctx.lineTo(4, -30); ink(2, true); }
+    else { ctx.fillStyle = INK; ctx.arc(7.5, -31.5, 2, 0, 7); ctx.fill(); }
+    if (loud && state === "play") { for (i = 0; i < (level >= HIGH ? 3 : 1); i++) { ctx.beginPath(); ctx.arc(22, -29, 9 + i * 8, -0.6, 0.6); ctx.strokeStyle = "#ffcb57"; ctx.lineWidth = 3; ctx.stroke(); } }
+    ctx.restore();
+  }
+  function drawPlat(p, cam) {
+    var x = p.x - cam; if (x > W + 10 || x + p.w < -10) return;
+    // floating island
+    ctx.fillStyle = look.ground[2]; ctx.beginPath(); ctx.moveTo(x + 8, GROUND + 14); ctx.lineTo(x + p.w - 8, GROUND + 14);
+    ctx.quadraticCurveTo(x + p.w - 14, GROUND + 58, x + p.w * 0.7, GROUND + 82); ctx.quadraticCurveTo(x + p.w * 0.5, GROUND + 122, x + p.w * 0.32, GROUND + 80); ctx.quadraticCurveTo(x + 14, GROUND + 60, x + 8, GROUND + 14); ctx.closePath(); ctx.fill(); ink();
+    ctx.fillStyle = look.ground[3]; [[0.2, 40], [0.45, 66], [0.62, 44], [0.8, 38]].forEach(function (d) { ctx.beginPath(); ctx.ellipse(x + p.w * d[0], GROUND + d[1], 9, 5, 0, 0, 7); ctx.fill(); });
+    ctx.fillStyle = look.ground[0]; rr(x, GROUND, p.w, 25, 11); ctx.fill(); ink();
+    ctx.fillStyle = look.ground[1]; rr(x + 8, GROUND + 4, p.w - 16, 5, 2.5); ctx.fill();
+    ctx.fillStyle = look.ground[2]; ctx.globalAlpha = .3; for (var sx = x + 18; sx < x + p.w - 12; sx += 26) { ctx.beginPath(); ctx.arc(sx, GROUND + 16, 5, 0, Math.PI); ctx.fill(); } ctx.globalAlpha = 1;
+  }
+  function drawBridge(b, cam) {
+    var x = b.x - cam; if (x > W + 10 || x + b.w < -10) return;
+    var n = Math.round(b.w / 24), w = b.w / n;
+    for (var i = 0; i < n; i++) { ctx.fillStyle = i % 2 ? "#a97b52" : "#b98a5e"; rr(x + i * w, GROUND + 1, w - 1, 13, 4); ctx.fill(); ink(2.5); }
+  }
+  function drawSpike(x) {
+    if (x < -30 || x > W + 30) return;
+    [-9, 9, 0].forEach(function (d) { var h = d ? 16 : 25; ctx.fillStyle = d ? "#c3cde0" : "#eef3fb"; ctx.beginPath(); ctx.moveTo(x + d - 7, GROUND + 1); ctx.lineTo(x + d, GROUND - h); ctx.lineTo(x + d + 7, GROUND + 1); ctx.closePath(); ctx.fill(); ink(2.5); });
+  }
+  function drawShuriken(h, cam) {
+    ctx.save(); ctx.translate(h.x - cam, h.y);
+    ctx.fillStyle = "rgba(255,255,255,.55)"; [-7, 0, 7].forEach(function (y, i) { rr(16, y - 1, 22 + (i % 2) * 14, 3, 1.5); ctx.fill(); });
+    ctx.rotate(h.a); ctx.fillStyle = "#ff8fa6"; ctx.beginPath();
+    for (var i = 0; i < 4; i++) { var a = i * Math.PI / 2; ctx.lineTo(Math.cos(a) * 16, Math.sin(a) * 16); ctx.lineTo(Math.cos(a + Math.PI / 4) * 6, Math.sin(a + Math.PI / 4) * 6); }
+    ctx.closePath(); ctx.fill(); ink(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 0, 3, 0, 7); ctx.fill(); ctx.restore();
+  }
+  function drawWarn(s, cam) {
+    var x = s.x - cam, y = TOP + 104; if (x < -30 || x > W + 30) return;
+    if (s.t <= 1.2) {
+      ctx.strokeStyle = "rgba(240,58,58,.6)"; ctx.setLineDash([8, 8]); ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(x, y + 44); ctx.lineTo(x, GROUND); ctx.stroke(); ctx.setLineDash([]);
+      var k = 1 + 0.12 * Math.sin(s.t * 20);
+      ctx.save(); ctx.translate(x, y + 20); ctx.scale(k, k);
+      ctx.fillStyle = "#ffd21f"; ctx.beginPath(); ctx.moveTo(0, -19); ctx.lineTo(21, 17); ctx.lineTo(-21, 17); ctx.closePath(); ctx.fill(); ink(4);
+      ctx.fillStyle = INK; ctx.fillRect(-2.5, -7, 5, 13); ctx.fillRect(-2.5, 9, 5, 5); ctx.restore();
+    } else {
+      ctx.fillStyle = "#d98a3d"; ctx.beginPath(); ctx.rect(x - 4, TOP - 10, 8, s.tip - 20 - TOP); ctx.fill(); ink();
+      ctx.fillStyle = "#eef3fb"; ctx.beginPath(); ctx.moveTo(x - 12, s.tip - 28); ctx.lineTo(x + 12, s.tip - 28); ctx.lineTo(x, s.tip); ctx.closePath(); ctx.fill(); ink();
+    }
+  }
+  function drawWater(cam) {
+    var wy = WATER - 14;
+    [[look.liquid[0], 0, 14, 0.5, 2.2, 5], [look.liquid[1], 9, 14, 0.5, 2.2, 5], [look.liquid[2], 28, 20, 0.8, -1.8, 4]].forEach(function (l) {
+      ctx.fillStyle = l[0]; ctx.beginPath(); ctx.moveTo(0, H);
+      for (var x = 0; x <= W + 6; x += 6) ctx.lineTo(x, wy + l[1] + Math.sin((x + cam * l[3]) / l[2] + wave * l[4]) * l[5]);
+      ctx.lineTo(W + 6, H); ctx.closePath(); ctx.fill();
+    });
+  }
+  function drawMeter() {
+    var x = 14, w = 12, h = Math.min(230, GROUND - TOP - 120), y = TOP + Math.max(64, (GROUND - TOP - h) / 2 - 10), at = function (v) { return y + h - v * h; };
+    var v = Math.max(0, Math.min(1, level));
+    ctx.fillStyle = "rgba(20,12,40,.45)"; rr(x, y, w, h, 6); ctx.fill();
+    ctx.save(); ctx.clip(); ctx.fillStyle = v >= HIGH ? "#ff8fa6" : v >= LOW ? "#ffcb57" : "#fff"; ctx.fillRect(x, at(v), w, h);
+    ctx.fillStyle = "#fff"; ctx.fillRect(x, at(HIGH) - 1, w, 2); ctx.fillRect(x, at(LOW) - 1, w, 2); ctx.restore();
+    ctx.textAlign = "left"; label("Jump", x + w + 7, at(HIGH) + 4, 12, v >= HIGH ? "#ff8fa6" : "#fff"); label("Walk", x + w + 7, at(LOW) + 4, 12, v >= LOW && v < HIGH ? "#ffcb57" : "#fff");
+  }
+  function render() {
+    var cam = c.x - CX, k = scale * dpr;
+    ctx.setTransform(k, 0, 0, k, 0, -TOP * k);
+    ctx.clearRect(0, TOP, W, H - TOP);
+    if (!camOn) drawSky(cam);
+    plats.forEach(function (p) { drawPlat(p, cam); });
+    bridges.forEach(function (b) { drawBridge(b, cam); });
+    spikes.forEach(function (sx) { drawSpike(sx - cam); });
+    drawGrillBack(cam);
+    spears.forEach(function (s) { drawWarn(s, cam); });
+    hazards.forEach(function (h) { drawShuriken(h, cam); });
+    var running = (state === "play" && walkHold > 0) || (state === "won" && wonStage === 0);
+    if (state === "won" && wonStage === 2 && cookT > 1.8) drawRoast(CX, c.y);
+    else drawChicken(CX, c.y, running, !c.ground, c.hit, state === "won" && wonStage === 2 ? Math.min(1, cookT / 1.8) : 0);
+    drawGrillFront(cam);
+    drawWater(cam);
+    if (splash && splash.t < 0.7) {
+      var sxp = splash.x - cam; ctx.fillStyle = "rgba(255,255,255," + (1 - splash.t / 0.7) + ")";
+      for (var i = -4; i <= 4; i++) { ctx.beginPath(); ctx.arc(sxp + i * 10 * (1 + splash.t), WATER - 12 - Math.sin(splash.t * 4.5) * (70 - Math.abs(i) * 12), 6 - Math.abs(i) * 0.6, 0, 7); ctx.fill(); }
+    }
+    if (state !== "menu") { ctx.shadowColor = "rgba(20,12,40,.8)"; ctx.shadowBlur = 6; drawMeter(); ctx.shadowBlur = 0; }
+    progEl.style.width = Math.max(0, Math.min(100, c.x / flagX * 100)) + "%";
+  }
+
+  // ---------- screens ----------
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function updateBar() {
+    sensBox.style.display = micOn ? "flex" : "none";
+  }
+  function camButton() {
+    var b = el("button", "btn quiet ghost", "Camera background"); b.type = "button"; b.setAttribute("aria-pressed", camOn ? "true" : "false");
+    b.addEventListener("click", function () { toggleCam(b); }); return b;
+  }
+  function begin() { if (played) { scene = Scenes.next(); look = Scenes.LIST[scene]; } played = true; reset(); state = "play"; overlay.hidden = true; hudEl.hidden = false; timeEl.textContent = "0.00"; }
+  function showMenu() {
+    state = "menu"; overlay.hidden = false; hudEl.hidden = true; panel.textContent = "";
+    panel.appendChild(el("h1", "title", "Scream Chicken"));
+    panel.appendChild(el("p", "sub", "You play with your voice."));
+    var ul = el("ul", "rules");
+    [["Say \"go\"", "The chicken walks."], ["Shout \"kokkarakko\"", "It jumps. Louder means longer."], ["Reach the grill", "Dodge spikes, blades and falling spears."]].forEach(function (r) {
+      var li = el("li"); li.appendChild(el("b", "", r[0])); li.appendChild(document.createTextNode(r[1])); ul.appendChild(li);
+    });
+    panel.appendChild(ul);
+    var mic = el("button", "btn main primary", micOn ? "Start" : "Turn on mic"); mic.type = "button";
+    mic.addEventListener("click", function () {
+      if (micOn) { begin(); return; }
+      startMic().then(function (ok) { if (ok) { updateBar(); begin(); } });
+    });
+    panel.appendChild(mic); panel.appendChild(camButton());
+    panel.appendChild(el("p", "", "")).id = "note";
+    var best = getBest(); if (best != null) panel.insertBefore(el("p", "sub", "Best time: " + best.toFixed(2) + " s"), mic);
+  }
+  function finish(won) { showEnd(won); }
+  function showEnd(won) {
+    overlay.hidden = false; panel.textContent = "";
+    if (won) {
+      var best = getBest(), isBest = best == null || t < best; if (isBest) setBest(t);
+      panel.appendChild(el("h1", "title", "Grilled chicken"));
+      panel.appendChild(el("p", "sub score", "Served in " + t.toFixed(2) + " s" + (isBest ? " (new best)" : ". Best " + best.toFixed(2) + " s")));
+    } else {
+      panel.appendChild(el("h1", "title", c.hit ? "Knocked off" : "Into the water"));
+      panel.appendChild(el("p", "sub score", "You lasted " + t.toFixed(2) + " s."));
+    }
+    var again = el("button", "btn main primary", won ? "Run it again" : "Try again"); again.type = "button"; again.addEventListener("click", begin);
+    var menu = el("button", "btn", "Menu"); menu.type = "button"; menu.addEventListener("click", showMenu);
+    panel.appendChild(again); panel.appendChild(menu);
+  }
+
+  // ---------- sizing + loop ----------
+  function resize() {
+    var aw = wrapEl.clientWidth, ah = wrapEl.clientHeight;
+    if (!aw || !ah) return;
+    // Always show at least 360 x 640 of the world, or 460 high on wide screens, where the sky can be cropped.
+    var wide = aw > ah, minH = wide ? 460 : 640;
+    scale = Math.min(aw / 360, ah / minH);
+    W = aw / scale; TOP = wide ? 165 - (ah / scale - 460) * 0.6 : -(ah / scale - 640) * 0.6; H = TOP + ah / scale;
+    CX = Math.max(100, Math.min(260, W * 0.27));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.floor(aw * dpr); cv.height = Math.floor(ah * dpr);
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(wrapEl);
+  window.addEventListener("resize", resize);
+  resize();
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.033, (now - last) / 1000); last = now;
+    update(dt); render();
+    requestAnimationFrame(frame);
+  }
+  showMenu(); updateBar();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

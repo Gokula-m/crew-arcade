@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Moon Hop</title>
+<link rel="stylesheet" href="../../ui.css">
+<style>
+/* Layout: the scene fills the screen; the score sits at the top and panels float in the middle. */
+body { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#hud { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; pointer-events: none; text-shadow: 0 1px 6px rgba(20, 12, 40, .7); }
+#score { font: 800 40px/1 var(--font); font-variant-numeric: tabular-nums; }
+#bar { width: min(42vw, 180px); height: 3px; margin: 12px auto 0; border-radius: 2px; background: rgba(20, 12, 40, .45); overflow: hidden; }
+#bar i { display: block; height: 100%; width: 0; }
+#shield { position: absolute; left: 16px; top: 4px; display: flex; align-items: center; gap: 7px; font-size: 14px; color: #fff; font-weight: 700; transition: opacity .3s; }
+#shield svg { width: 24px; height: 24px; }
+#tools { position: absolute; right: 12px; top: max(10px, env(safe-area-inset-top)); z-index: 3; }
+#panel { position: absolute; inset: 0; z-index: 2; display: flex; padding: 16px; overflow: auto; }
+.box { margin: auto; max-width: 330px; display: flex; flex-direction: column; gap: 14px; background: rgba(31, 33, 49, .96); }
+.box p { color: var(--dim); }
+#big { font: 800 76px/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+#big + p b { color: var(--gold); }
+.hero::before { background-image: url(../../covers/moon-hop.svg); }
+#tools .btn { background: rgba(20, 18, 40, .55); }
+</style>
+</head>
+<body style="--main: #6a35dc">
+<canvas id="cv" aria-label="Moon Hop game"></canvas>
+<div id="hud" hidden>
+  <div id="shield"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#8fc4f5" fill-opacity=".25" stroke="#8fc4f5" stroke-width="2"/></svg>Shield</div>
+  <div id="score">0</div><div id="bar"><i></i></div>
+</div>
+<div id="tools"><button class="btn round" id="sound" aria-label="Sound"></button></div>
+<div id="panel"><div class="box hero" id="box"></div></div>
+<script src="../../scenes.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

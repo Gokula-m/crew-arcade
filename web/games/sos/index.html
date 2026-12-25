@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SOS game</title>
+<link rel="stylesheet" href="../../ui.css">
+<style>
+/* Layout: everything fits one screen. --cell is the biggest square size that leaves room for the controls. */
+:root{--cell:min((100vw - 32px)/10,(100vh - 300px)/10,62px)}
+@supports (height:100dvh){:root{--cell:min((100vw - 32px)/10,(100dvh - 300px)/10,62px)}}
+body{overflow:hidden;user-select:none;-webkit-user-select:none}
+main{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:6px 14px max(14px,env(safe-area-inset-bottom))}
+#top{display:flex;gap:8px;justify-content:center;align-items:center}
+#top .seg{background:var(--panel)}#top .btn{min-height:46px;padding:0 14px;font-size:15px;background:var(--panel)}
+#score{padding:10px 14px 9px;border-radius:16px;background:rgba(24,25,44,.86);gap:14px;display:flex;width:calc(var(--cell)*10);min-width:240px;max-width:100%}
+#score span{flex:1;display:flex;align-items:baseline;gap:10px;padding-bottom:7px;border-bottom:2px solid transparent;color:var(--dim);transition:border-color .2s,color .2s}
+#score #s1{flex-direction:row-reverse}
+#score .turn{color:var(--text)}#score #s0.turn{border-color:var(--gold)}#score #s1.turn{border-color:var(--p2)}
+#score i{font:700 16px/1.2 var(--font)}#score b{font:800 26px/1 var(--font);font-variant-numeric:tabular-nums}
+#status{padding:5px 14px;border-radius:14px;background:rgba(24,25,44,.86);color:#fff;font-size:15px;line-height:1.3;text-align:center;min-height:1.3em}
+:root{--p2:#9db4ff}
+#board{position:relative;flex:none;display:grid;grid-template-columns:repeat(10,var(--cell));background:rgba(32,46,100,.93);border-radius:18px;overflow:hidden;touch-action:manipulation}
+#board button{width:var(--cell);height:var(--cell);padding:0;border:0;border-right:1px solid #384a8a;border-bottom:1px solid #384a8a;background:none;font:700 calc(var(--cell)*.56)/1 var(--font);cursor:pointer}
+#board button:nth-child(10n){border-right:0}#board button:nth-child(n+91){border-bottom:0}
+#board button:not(.S,.O):hover{background:#2f4283}
+#board .S{color:var(--aqua)}#board .O{color:var(--rose)}
+#board button.last{background:#3a4f9c}
+#board button:focus-visible{outline-offset:-2px}
+#board u{position:relative;z-index:2;text-decoration:none}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#lines line{stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:.75}
+.pick{display:flex;gap:10px}
+.pick .btn{width:96px;min-height:52px;font-size:24px;background:var(--panel);color:var(--dim)}
+.pick .btn[aria-pressed=true]{color:#12202a}
+.pick [data-p=S][aria-pressed=true]{background:var(--aqua)}.pick [data-p=O][aria-pressed=true]{background:var(--rose)}
+.cover{position:fixed;inset:0;z-index:5;display:flex;padding:16px;overflow:auto;background:rgba(10,11,26,.7)}
+.box{margin:auto;max-width:370px;display:flex;flex-direction:column;gap:14px}
+.box p,.steps{color:var(--dim)}.steps{margin:0;padding-left:1.2em;display:grid;gap:4px;font-size:15px}
+.pair{display:flex;gap:8px}
+#roomBox{display:flex;flex-direction:column;gap:8px}
+#sheet #note{color:var(--gold)}#note:empty,#codeOut:empty,#roomInfo:empty{display:none}
+.code{max-height:76px;overflow:auto;font:500 13px/1.4 ui-monospace,monospace;word-break:break-all;user-select:all;-webkit-user-select:all;background:var(--bg);border-radius:10px;padding:10px}
+#over .box p{font-size:18px;white-space:pre-wrap}
+@media (max-aspect-ratio:10/16){main{justify-content:flex-start;padding-top:14px}}
+@media (orientation:landscape) and (max-height:620px){
+ :root{--cell:min((100vh - 24px)/10,(100vw - 330px)/10)}
+ main{display:grid;grid-template:"top board" auto "score board" auto "status board" auto "pick board" auto/270px auto;align-content:center;justify-content:center;justify-items:center;gap:16px 26px;padding-bottom:6px}
+ #top{grid-area:top;flex-wrap:wrap}#score{grid-area:score;width:100%}#status{grid-area:status}#board{grid-area:board}.pick{grid-area:pick}
+}
+@media (max-width:360px){#top{gap:5px}.seg button{padding:0 9px;font-size:14px}#top .btn{padding:0 11px}}
+</style>
+</head>
+<body style="--main: #4a72d8">
+<main>
+<div id="top">
+ <div class="seg" id="modes"><button data-m="cpu" aria-pressed="true">Computer</button><button data-m="friend" aria-pressed="false">Friend</button></div>
+ <div class="seg" id="cpuBar"><button data-l="easy" aria-pressed="false">Easy</button><button data-l="hard" aria-pressed="true">Hard</button></div>
+ <button class="btn" id="codes" hidden>Codes</button>
+ <button class="btn" id="restart" aria-label="New game"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.800-4.300M16 3v3.500h-3.500" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</div>
+<div id="score"><span id="s0"><i></i><b></b></span><span id="s1"><i></i><b></b></span></div>
+<p id="status" aria-live="polite"></p>
+<div id="board"></div>
+<div class="pick"><button class="btn" data-p="S" aria-pressed="true">S</button><button class="btn" data-p="O" aria-pressed="false">O</button></div>
+</main>
+
+<div class="cover" id="sheet" hidden><div class="box" id="friendBox">
+ <h2 class="title">Play a friend</h2>
+ <p>Share this phone and take turns, or play from two phones with codes.</p>
+ <button class="btn main" id="closeSheet">Go to the board</button>
+ <div id="roomBox"><div class="pair"><button class="btn" id="create">Create room</button></div><div class="pair"><input class="field" id="joinCode" placeholder="Room code" aria-label="Room code" maxlength="6" autocapitalize="characters"><button class="btn" id="join">Join</button></div><p id="roomInfo"></p></div>
+ <ol class="steps"><li>Make your move on the board.</li><li>Come back here, copy the code and send it.</li><li>Your friend pastes it, moves, and sends a new one.</li></ol>
+ <button class="btn" id="copy">Copy game code</button>
+ <div class="code" id="codeOut"></div>
+ <div class="pair"><input class="field" id="paste" placeholder="Paste friend's code" aria-label="Friend's code"><button class="btn" id="load">Load</button></div>
+ <p id="note" aria-live="polite"></p>
+</div></div>
+
+<div class="cover" id="over" hidden><div class="box">
+ <h1 class="title" id="overTitle"></h1><p id="overScore"></p><button class="btn main" id="again">Play again</button>
+</div></div>
+<script src="../../scenes.js"></script>
+<script>
+const N=10,$=id=>document.getElementById(id),L=["S","O"];
+// a move is cell*2 + letter; the whole game is the list of moves
+function linesAt(b,i){const r=Math.floor(i/N),c=i%N,out=[];
+ const at=(y,x)=>y>=0&&x>=0&&y<N&&x<N?y*N+x:-1,v=j=>j<0?null:b[j];
+ for(const[dy,dx]of[[0,1],[1,0],[1,1],[1,-1]]){
+  const tries=b[i]==="O"?[[-1,0,1]]:[[0,1,2],[-2,-1,0]];
+  for(const t of tries){const k=t.map(s=>at(r+dy*s,c+dx*s));if(v(k[0])==="S"&&v(k[1])==="O"&&v(k[2])==="S")out.push(k)}}
+ return out}
+function replay(moves){const b=Array(N*N).fill(""),score=[0,0],scored=new Set(),lines=[];let turn=0;
+ for(const m of moves){const i=m>>1;if(!(m>=0&&m<200)||b[i])return null;b[i]=L[m&1];
+  const got=linesAt(b,i);got.forEach(k=>{k.forEach(j=>scored.add(j));lines.push({k,p:turn})});
+  if(got.length)score[turn]+=got.length;else turn^=1}
+ return{b,score,scored,lines,turn,over:moves.length===N*N}}
+function aiMove(b,level){
+ const empty=b.map((v,i)=>v?-1:i).filter(i=>i>=0),opts=[];
+ const gain=(i,l)=>{b[i]=l;const n=linesAt(b,i).length;b[i]="";return n};
+ for(const i of empty)for(let l=0;l<2;l++){
+  const g=gain(i,L[l]);let risk=0;
+  if(level==="hard"){b[i]=L[l];for(const j of empty)if(j!==i)risk=Math.max(risk,gain(j,"S"),gain(j,"O"));b[i]=""}
+  opts.push({m:i*2+l,s:g*10-risk*(g?1:8)+Math.random()})}
+ if(level==="easy"&&Math.random()<.5)return opts[Math.floor(Math.random()*opts.length)].m;
+ return opts.sort((a,c)=>c.s-a.s)[0].m}
+
+const scene=Scenes.page(.94);
+let mode="cpu",level="hard",letter="S",moves=[],timer=null,db=null,me=null,room=null,stop=null,busy=false;
+const cells=[...Array(100)].map((_,i)=>{const e=document.createElement("button");e.onclick=()=>tap(i);$("board").appendChild(e);return e});
+const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.id="lines";svg.setAttribute("viewBox","0 0 10 10");svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("aria-hidden","true");$("board").appendChild(svg);
+const names=()=>mode==="cpu"?["You","Computer"]:room?[room.seat===0?"You":"Friend",room.seat===1?"You":"Friend"]:["Player 1","Player 2"];
+function render(){const g=replay(moves),n=names(),last=moves.length?moves[moves.length-1]>>1:-1;
+ cells.forEach((e,i)=>{e.innerHTML=g.b[i]&&`<u>${g.b[i]}</u>`;e.className=[g.b[i],g.scored.has(i)?"scored":"",i===last?"last":""].join(" ");e.setAttribute("aria-label",`Row ${Math.floor(i/10)+1} column ${i%10+1} ${g.b[i]||"empty"}`)});
+ svg.innerHTML=g.lines.map(({k,p})=>{const a=k[0],z=k[2],col=p?"#9db4ff":"#ffcb57";return `<line x1="${a%N+.5}" y1="${Math.floor(a/N)+.5}" x2="${z%N+.5}" y2="${Math.floor(z/N)+.5}" stroke="${col}"/>`}).join("");
+ [0,1].forEach(p=>{$("s"+p).querySelector("i").textContent=n[p];$("s"+p).querySelector("b").textContent=g.score[p];$("s"+p).classList.toggle("turn",!g.over&&g.turn===p)});
+ const[a,c]=g.score;
+ $("status").textContent=g.over?(a===c?"Draw!":`${n[a>c?0:1]} won!`.replace("You won","You win")):room&&!room.ready?"Waiting for your friend to join…":n[g.turn]==="You"?(moves.length?"Your turn":"Your turn. Pick a letter, then a square."):n[g.turn]+"'s turn";
+ cheer(g,n)}
+// the end screen
+let ended=false;
+function cheer(g,n){
+ if(g.over===ended)return;ended=g.over;
+ if(!g.over){$("over").hidden=true;return}
+ const[a,c]=g.score,w=a===c?-1:a>c?0:1;
+ $("overTitle").textContent=w<0?"It’s a draw":n[w]==="You"?"You win":n[w]+" wins";$("overScore").textContent=`${n[0]}: ${a}     ${n[1]}: ${c}`;
+ setTimeout(()=>{if(ended)$("over").hidden=false},900)}
+function note(t){$("note").textContent=t}
+function think(){clearTimeout(timer);const g=replay(moves);
+ if(mode==="cpu"&&!g.over&&g.turn===1)timer=setTimeout(()=>{moves.push(aiMove(replay(moves).b,level));render();think()},500)}
+async function tap(i){const g=replay(moves);if(busy||g.over||g.b[i])return;
+ if(mode==="cpu"&&g.turn!==0)return;
+ if(room&&(!room.ready||g.turn!==room.seat))return;
+ const next=[...moves,i*2+L.indexOf(letter)];
+ if(room){busy=true;const before=moves;moves=next;render();
+  try{await db.doc("games/"+room.code).update({moves:next})}catch(e){moves=before;render();$("status").textContent="Move not sent. Check access and try again."}
+  busy=false;return}
+ moves=next;render();think()}
+function leave(){if(stop)stop();stop=null;room=null;$("roomInfo").textContent=""}
+function reset(){clearTimeout(timer);if(moves.length)scene.change();moves=[];$("codeOut").textContent="";note("");render()}
+function press(sel,el){document.querySelectorAll(sel).forEach(b=>b.setAttribute("aria-pressed",b===el))}
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{press("[data-m]",b);mode=b.dataset.m;$("cpuBar").hidden=mode!=="cpu";$("codes").hidden=mode!=="friend";$("sheet").hidden=mode!=="friend";leave();reset()});
+$("codes").onclick=()=>{note("");$("sheet").hidden=false};$("closeSheet").onclick=()=>{$("sheet").hidden=true};$("again").onclick=reset;
+document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{press("[data-l]",b);level=b.dataset.l});
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{press("[data-p]",b);letter=b.dataset.p});
+$("restart").onclick=()=>{leave();reset()};
+$("copy").onclick=async()=>{const code="SOS-"+moves.map(m=>m.toString(36).padStart(2,"0")).join("");$("codeOut").textContent=code;
+ try{await navigator.clipboard.writeText(code);note("Copied! Now send it to your friend.")}catch(e){note("Select the code below and copy it.")}};
+$("load").onclick=()=>{const t=$("paste").value.trim().match(/SOS-((?:[0-9a-z]{2})*)/i);
+ const list=t&&(t[1].match(/../g)||[]).map(x=>parseInt(x,36));
+ if(!list||!replay(list)){note("That code is not valid. Paste the whole code.");return}
+ leave();moves=list;$("paste").value="";$("sheet").hidden=true;render()};
+function watch(code,seat){leave();room={code,seat,ready:false};moves=[];
+ $("roomInfo").textContent=`Room ${code}. ${seat===0?"Send your friend this page's link and this code.":"You joined."}`;render();
+ stop=db.doc("games/"+code).onSnapshot(s=>{if(!s.exists||!room)return;const d=s.data();if(!replay(d.moves))return;room.ready=!!d.guest;moves=[...d.moves];render()},()=>{$("roomInfo").textContent="Lost connection to the room. Join again with the same code."})}
+const noLive="Live rooms aren't available in this view. Use game codes below.";
+$("create").onclick=async()=>{if(!db||!me){$("roomInfo").textContent=noLive;return}
+ const code=Math.random().toString(36).slice(2,8).toUpperCase().padEnd(6,"X");
+ try{await db.doc("games/"+code).set({host:me,guest:null,moves:[]});watch(code,0)}catch(e){$("roomInfo").textContent="You can't create a room with this access. Use game codes below."}};
+$("join").onclick=async()=>{if(!db||!me){$("roomInfo").textContent=noLive;return}
+ const code=$("joinCode").value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code)){$("roomInfo").textContent="Enter the 6-character room code.";return}
+ try{const ref=db.doc("games/"+code),s=await ref.get();if(!s.exists){$("roomInfo").textContent="No room with that code.";return}
+  const d=s.data();if(d.host===me)return watch(code,0);
+  if(d.guest&&d.guest!==me){$("roomInfo").textContent="That room already has two players.";return}
+  if(!d.guest)await ref.update({guest:me});watch(code,1)}catch(e){$("roomInfo").textContent="Couldn't join. You may only have view access; use game codes below."}};
+render();
+(async()=>{try{if(window.claude){db=await claude.use("db");const u=await claude.use("user");me=u&&await u.id()}}catch(e){}})();
+setTimeout(()=>{if(!db||!me){$("roomBox").hidden=true}},1500);
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pyramid Bingo</title>
+<link rel="stylesheet" href="../../ui.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body style="--main: #bb692e">
+
+<main id="game" hidden>
+  <div id="top">
+    <div id="players"></div>
+    <div id="tools">
+      <button class="btn round" id="mic" hidden></button>
+      <button class="btn round" id="exit" aria-label="Leave game"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </div>
+  </div>
+  <div id="say"><p id="line" aria-live="polite"></p><div id="clock"><i></i></div></div>
+  <div id="pyramid"></div>
+  <div id="pad"></div>
+</main>
+
+<div class="cover" id="menu"><div class="box hero">
+  <h1 class="title">Pyramid Bingo</h1>
+  <p class="how">One player calls a number. Everyone else scratches one of it. Clear your pyramid first to win.</p>
+  <label for="name">Your name</label>
+  <input class="field" id="name" maxlength="12" autocomplete="off" placeholder="Player">
+  <div class="group" id="online">
+    <h2>With friends <small>2 to 5, with voice</small></h2>
+    <button class="btn main" id="create">Create a room</button>
+    <div class="pair"><input class="field" id="code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="Room code" aria-label="Room code"><button class="btn" id="join">Join</button></div>
+  </div>
+  <div class="group">
+    <h2>With the computer</h2>
+    <div class="pair"><div class="seg" id="level" role="group" aria-label="Difficulty"><button data-v="easy" aria-pressed="true">Easy</button><button data-v="hard" aria-pressed="false">Hard</button></div>
+    <div class="seg" id="bots" role="group" aria-label="Number of computer players"><button data-v="1" aria-pressed="true">1</button><button data-v="2" aria-pressed="false">2</button><button data-v="3" aria-pressed="false">3</button><button data-v="4" aria-pressed="false">4</button></div></div>
+    <div class="seg" data-size role="group" aria-label="Pyramid size"><button data-v="5" aria-pressed="false">1 to 5</button><button data-v="7" aria-pressed="false">1 to 7</button><button data-v="10" aria-pressed="true">1 to 10</button></div>
+    <button class="btn" id="solo">Play</button>
+  </div>
+  <p class="note" id="menuNote" role="alert"></p>
+</div></div>
+
+<div class="cover" id="lobby" hidden><div class="box">
+  <p class="how">Send this code to your friends</p>
+  <div id="roomCode"></div>
+  <button class="btn" id="share">Share code</button>
+  <ul id="seats"></ul>
+  <button class="btn" id="lobbyMic"></button>
+  <p class="note" id="lobbyNote"></p>
+  <div class="seg" id="lobbySize" data-size role="group" aria-label="Pyramid size"><button data-v="5" aria-pressed="false">1 to 5</button><button data-v="7" aria-pressed="false">1 to 7</button><button data-v="10" aria-pressed="true">1 to 10</button></div>
+  <button class="btn main" id="start">Start game</button>
+  <button class="btn quiet" id="lobbyLeave">Leave room</button>
+</div></div>
+
+<div class="cover" id="over" hidden><div class="box">
+  <h1 class="title" id="overTitle"></h1>
+  <ul id="ranks"></ul>
+  <button class="btn main" id="again">Play again</button>
+  <button class="btn quiet" id="overLeave">Leave</button>
+</div></div>
+
+<div id="audio" hidden></div>
+<script src="../../android.js"></script>
+<script src="../slapstorm/config.js"></script>
+<script src="../../scenes.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

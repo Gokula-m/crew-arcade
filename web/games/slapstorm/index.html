@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#12082b">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👋</text></svg>">
 <link rel="stylesheet" href="../../ui.css">
+<link rel="stylesheet" href="../../faces.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body style="--main: #c9506a">
@@ -19,8 +20,8 @@
 <h1>Slapstorm</h1><p class="tag">Drag back, let go, slap.</p>
 <div id="s-menu"><p class="q">How many players?</p><button class="go tile" data-go="solo">1 Player<small>Slap a face from your photos</small></button><button class="go alt tile" data-go="two">2 Players online<small>Share a room code with a friend</small></button></div>
 <div id="s-two" class="hide"><p class="q">Play with a friend</p><button class="go" id="mkhost">Create a room</button><button class="go alt" id="mkjoin">Join a room</button></div>
-<div id="s-me" class="hide"><label for="pn">Your name</label><input type="text" id="pn" maxlength="16" value="Player" autocomplete="off">
-<input class="sr" type="file" id="pp" accept="image/*"><label class="pick" for="pp"><img id="pt0" class="thumb hide" alt="Your face">Add your face</label></div>
+<div id="s-me" class="hide"><label for="pn">Your name</label><div class="me"><button class="myface" id="myFace" type="button"></button><input type="text" id="pn" maxlength="16" value="Player" autocomplete="off"></div>
+<input class="sr" type="file" id="pp" accept="image/*"><label class="pick" for="pp"><img id="pt0" class="thumb hide" alt="Your face">Use your photo instead</label></div>
 <div id="s-opp" class="hide"><label for="on">Opponent’s name</label><input type="text" id="on" maxlength="16" value="Bonkers" autocomplete="off">
 <input class="sr" type="file" id="op" accept="image/*"><label class="pick" for="op"><img id="pt1" class="thumb hide" alt="Opponent face">Add their face</label></div>
 <div id="s-code" class="hide"><label for="rc">Room code</label><input type="text" id="rc" maxlength="5" autocomplete="off" inputmode="text"></div>
@@ -31,7 +32,7 @@
 <button class="lnk hide" id="back">Back</button>
 </div></div>
 <div class="ov hide" id="over"><div class="card">
-<h1 id="win"></h1><div id="title"></div><div class="note" id="vo"></div><div class="st" id="stats"></div>
+<h1 id="win"></h1><div id="title"></div><div id="pod"></div><div class="note" id="vo"></div><div class="st" id="stats"></div>
 <button class="go" id="again">Rematch</button><button class="go alt" id="home">Home</button>
 </div></div>
 <div class="ov hide" id="dc"><div class="card"><h1>Connection lost</h1><p>Your friend disconnected or the network dropped.</p><button class="go" id="dcb">Leave room</button></div></div>
@@ -44,6 +45,7 @@
 <script>if (!window.SLAP_SERVER_URL) document.querySelector('[data-go=two]').classList.add('hide'); // no server, no online mode</script>
 <script src="online.js"></script>
 <script src="../../scenes.js"></script>
+<script src="../../faces.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

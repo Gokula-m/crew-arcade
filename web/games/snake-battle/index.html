@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snake Battle</title>
+<link rel="stylesheet" href="../../ui.css">
+<link rel="stylesheet" href="../../faces.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body style="--main: #d2761a">
+<canvas id="arena" hidden aria-label="Arena"></canvas>
+<main id="game" hidden>
+  <div id="board"><p id="crowd"></p><ol id="tops"></ol></div>
+  <div id="roomBar"><span id="roomCode"></span><button class="btn" id="share">Share code</button></div>
+  <div id="tools">
+    <button class="btn round" id="exit" aria-label="Leave arena"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button class="btn round" id="sound"></button>
+  </div>
+  <p id="feed" aria-live="polite"></p>
+  <canvas id="map" width="168" height="168" aria-hidden="true"></canvas>
+  <p id="size"><b id="mass"></b> long</p>
+  <button id="boost" aria-label="Boost"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M23 4 9 23h9l-2 13 15-20h-9z"/></svg></button>
+</main>
+
+<div class="cover" id="menu"><div class="box hero">
+  <h1 class="title">Snake Battle</h1>
+  <p class="how">Eat dots to grow. If your mouth touches another snake or the wall, you’re out. Make the others crash into you.</p>
+  <label for="name">Your name</label>
+  <div class="pair me"><button class="myface" id="myFace" type="button"></button><input class="field" id="name" maxlength="12" autocomplete="off" placeholder="Player"></div>
+  <button class="btn main" id="open">Play with everyone</button>
+  <div class="group" id="online">
+    <h2>Friends only <small>up to 20</small></h2>
+    <div class="seg" id="bots" role="group" aria-label="Computer snakes"><button data-v="on" aria-pressed="true">With computer snakes</button><button data-v="off" aria-pressed="false">Just us</button></div>
+    <button class="btn" id="create">Create an arena</button>
+    <div class="pair"><input class="field" id="code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="Arena code" aria-label="Arena code"><button class="btn" id="join">Join</button></div>
+  </div>
+  <div class="group"><button class="btn" id="solo">Practise with the computer</button></div>
+  <p class="note" id="menuNote" role="alert"></p>
+</div></div>
+
+<div class="cover" id="over" hidden><div class="box">
+  <h1 class="title">You’re out!</h1>
+  <p class="how" id="why"></p>
+  <dl id="stats"><div><dd id="sMass"></dd><dt>length</dt></div><div><dd id="sKills"></dd><dt>knockouts</dt></div><div><dd id="sPlace"></dd><dt>place</dt></div></dl>
+  <h2 class="sum">Biggest snakes right now</h2>
+  <ol class="totals" id="ranks"></ol>
+  <button class="btn main" id="again">Play again</button>
+  <button class="btn quiet" id="overLeave">Leave</button>
+</div></div>
+<script src="../../android.js"></script>
+<script src="../slapstorm/config.js"></script>
+<script src="../../scenes.js"></script>
+<script src="../../faces.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

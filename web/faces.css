@@ -1,0 +1,27 @@
+/* Characters, the picker and the podium. See faces.js. */
+.pic { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; } .pic :is(svg, canvas) { display: block; width: 100%; height: 100%; }
+.facegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 10px; }
+.facegrid button { aspect-ratio: 1; min-height: 0; margin: 0; padding: 7%; border: 0; border-radius: 50%; background: var(--panel); cursor: pointer; transition: transform .15s; }
+.facebox .facegrid button { background: var(--raise); } .facegrid button:hover { transform: scale(1.06); }
+.facegrid button[aria-pressed=true] { background: var(--c) !important; box-shadow: 0 0 0 3px var(--gold); }
+.facegrid svg { display: block; pointer-events: none; }
+.tints { display: flex; justify-content: space-between; max-width: 400px; margin-bottom: 16px; }
+.tints button { width: 28px; height: 28px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 50%; cursor: pointer; }
+.tints button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--gold); }
+dialog.facebox { border: 0; margin: auto; max-width: 420px; width: calc(100% - 24px); max-height: calc(100dvh - 24px); padding: 20px; flex-direction: column; gap: 14px; } dialog.facebox[open] { display: flex; }
+.facebox > div { overflow: auto; padding: 6px; margin: 0 -6px; min-height: 0; } .facebox > :not(div) { flex: none; } .facebox .title { font-size: 24px; text-align: center; }
+dialog.facebox::backdrop { background: rgba(6, 7, 14, .7); }
+.myface { flex: none; width: 52px; height: 52px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--line); }
+
+.steps { display: flex; justify-content: center; align-items: flex-end; gap: 6px; padding-top: 12px; }
+.spot { flex: 1 1 0; max-width: 112px; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.spot .face { display: block; width: 58px; height: 58px; border-radius: 50%; } .spot.at1 .face { width: 78px; height: 78px; outline: 3px solid var(--gold); outline-offset: 2px; animation: hop .7s ease-in-out 5 alternate; }
+.spot .who { width: 100%; margin-top: 8px; font: 700 15px/1.3 var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .spot small { min-height: 18px; font: 500 13px/1.3 var(--font); color: var(--dim); }
+.block { width: 100%; margin-top: 6px; padding-top: 7px; border-radius: 12px 12px 0 0; height: 46px; font: 800 17px/1.1 var(--font); color: #1b1a3d; background: #d08a5a; } .block b { display: block; font: 700 13px/1.4 var(--font); }
+.at1 .block { height: 74px; background: var(--gold); } .at2 .block { height: 58px; background: #c9cde0; }
+.sum { margin: 14px 0 6px; font: 700 15px/1.2 var(--font); color: var(--dim); text-align: left; }
+.totals { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.totals li { display: flex; align-items: center; gap: 10px; } .totals .face { flex: none; display: block; width: 30px; height: 30px; }
+.totals b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 700; } .totals span:not(.pic) { color: var(--dim); font-size: 15px; } .totals em { min-width: 58px; text-align: right; font-style: normal; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
+@keyframes hop { to { transform: translateY(-7px); } }
+@media (prefers-reduced-motion: reduce) { .spot .face { animation: none !important; } }

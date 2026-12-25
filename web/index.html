@@ -8,13 +8,14 @@
 <meta name="theme-color" content="#11121c">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%231d2040%22/><path d=%22M36 26 76 50 36 74z%22 fill=%22%23ffcb57%22/></svg>">
 <link rel="stylesheet" href="hub.css">
+<link rel="stylesheet" href="faces.css">
 </head>
 <body>
 <main id="home" class="view">
   <section id="hero">
     <canvas id="heroScene" aria-hidden="true"></canvas>
     <h1 tabindex="-1">Crew Arcade</h1>
-    <p>Six silly games. Zero dignity required.</p>
+    <p>Seven silly games. Zero dignity required.</p>
     <a class="btn main" href="#games">Play now</a>
     <button class="btn" id="scenery" type="button">Change the scenery</button>
     <p id="quip" aria-live="polite"></p>
@@ -53,7 +54,7 @@
 
 <dialog id="room" class="box" aria-labelledby="roomTitle"><form id="roomForm">
   <h2 class="title" id="roomTitle"></h2>
-  <div class="seg" id="roomGame" role="group" aria-label="Game"><button type="button" data-v="bingo" aria-pressed="true">Bingo 5×5</button><button type="button" data-v="pyramid-bingo" aria-pressed="false">Pyramid</button><button type="button" data-v="slapstorm" aria-pressed="false">Slapstorm</button></div>
+  <div class="seg" id="roomGame" role="group" aria-label="Game"><button type="button" data-v="snake-battle" aria-pressed="false">Snakes</button><button type="button" data-v="bingo" aria-pressed="true">Bingo 5×5</button><button type="button" data-v="pyramid-bingo" aria-pressed="false">Pyramid</button><button type="button" data-v="slapstorm" aria-pressed="false">Slapstorm</button></div>
   <input class="field" id="roomCode" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="Room code" aria-label="Room code">
   <p id="roomNote" role="alert"></p>
   <button class="btn main" id="roomGo"></button>
@@ -71,6 +72,7 @@
 <script src="games/slapstorm/config.js"></script>
 <script src="games.js"></script>
 <script src="scenes.js"></script>
+<script src="faces.js"></script>
 <script src="hub.js"></script>
 </body>
 </html>

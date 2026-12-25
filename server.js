@@ -3,6 +3,7 @@ import http from 'http';
 import { fileURLToPath } from 'url';
 import { Server } from 'socket.io';
 import { openRooms } from './rooms.js';
+import { openArenas } from './arenas.js';
 import { Table } from './web/games/pyramid-bingo/engine.js';
 import { Bingo } from './web/games/bingo/engine.js';
 
@@ -21,6 +22,7 @@ const io = new Server(server, {
 });
 openRooms(io, '/pyramid', Table);
 openRooms(io, '/bingo', Bingo);
+openArenas(io);
 app.get('/health', (_req, res) => res.json({ ok: true, rooms: [...io.sockets.adapter.rooms.keys()].filter(k => ROOM.test(k)).length }));
 
 io.on('connection', socket => {

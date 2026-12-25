@@ -1,5 +1,5 @@
 import { Table, numberAt, total } from './engine.js';
-import { $, el, store, myName, picked, face, speak, enterRoom, roomButtons } from '../../room.js';
+import { $, el, store, myName, picked, face, podium, speak, enterRoom, roomButtons } from '../../room.js';
 
 const scene = window.Scenes.page(.5); // the background changes for every game
 let link = null;   // how we reach the game: { call, scratch, start, leave }, either local or online
@@ -56,8 +56,9 @@ $('solo').onclick = () => {
   const self = link = { call: n => table.call('you', n), scratch: c => table.scratch('you', c), start: s => { thinking.clear(); table.start(s); }, leave: () => table.close() };
   $('mic').hidden = true;
   const quiet = table.onChange; table.onChange = () => {};
-  table.add('you', myName(), { color: 0 });
-  for (let i = 0; i < +picked($('bots')); i++) table.add('bot' + i, names[i], { bot: true, color: i + 1 });
+  const mine = window.Faces.mine(), faces = window.Faces.others(4);
+  table.add('you', myName(), window.Faces.mine());
+  for (let i = 0; i < +picked($('bots')); i++) table.add('bot' + i, names[i], { bot: true, face: faces[i], tint: mine.tint + i + 1 });
   table.onChange = quiet; self.start(size());
 };
 // ---------- playing friends ----------
@@ -70,7 +71,7 @@ function online(how, code) {
 // ---------- drawing ----------
 function playerCard(p, g) {
   const playing = g.phase !== 'lobby', d = el('div', 'player');
-  d.dataset.id = p.id; d.append(face(p, p.id === me));
+  d.dataset.id = p.id; d.append(face(p));
   d.append(el('b', '', p.id === me ? 'You' : p.name));
   if (playing) { const l = el('span', 'left', total(g.size) - p.cells.length); l.title = 'Numbers left'; d.append(l); }
   d.classList.toggle('turn', playing && g.turn === p.id); d.classList.toggle('away', p.away); d.classList.toggle('muted', muted.has(p.id));
@@ -131,11 +132,9 @@ function update(g) {
       if (won) store.set('pyramid-wins', (+store.get('pyramid-wins') || 0) + 1);
       $('overTitle').textContent = won ? 'You win' : name(g.winner) + ' wins';
     }
-    $('ranks').replaceChildren(...[...g.players].sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.cells.length - a.cells.length).map(p => {
-      const li = el('li'), n = total(g.size) - p.cells.length; li.append(face(p, p.id === me), el('b', '', p.id === me ? 'You' : p.name), el('span', '', p.id === g.winner && n ? 'last one here' : n ? n + ' left' : 'all done')); return li;
-    }));
+    podium(g, me, p => { const n = total(g.size) - p.cells.length; return n ? n + ' left' : 'all done'; });
     const host = g.host === me, few = g.players.length < 2;
-    $('again').disabled = !host || few; $('again').textContent = few ? 'Everyone left' : host ? 'Play again' : 'Waiting for ' + name(g.host) + '…';
+    $('again').disabled = !host || few; $('again').textContent = few ? 'Everyone left' : host ? 'Rematch' : 'Waiting for ' + name(g.host) + '…';
     show('over');
   }
 }

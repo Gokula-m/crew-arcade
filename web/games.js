@@ -1,9 +1,20 @@
-// The list of games shown in the lobby. The first two get wide cards. To add a game:
+// The list of games shown in the lobby. The first ones get wide cards. To add a game:
 //   1. put its files in  games/<id>/  with an index.html
 //   2. put a cover picture in  covers/  (transparent background, character at the bottom)
 //   3. add an entry here (joke and how appear on the landing page)
 //   4. put a short gameplay clip and its first picture in  clips/<id>.mp4  and  clips/<id>.jpg
 window.GAMES = [
+  {
+    id: 'snake-battle',
+    joke: 'Small snake. Big opinions. No brakes.',
+    how: 'Everyone slithers in the same arena. Eat dots, grow long and block the others. If your mouth touches a snake, you become lunch.',
+    color: '#d2761a',
+    title: 'Snake Battle',
+    tag: 'New',
+    players: window.SLAP_SERVER_URL ? '1 to 20 players' : '1 player',
+    cover: 'covers/snake-battle.svg',
+    best: { key: 'snake-best', show: v => 'Longest ' + v }
+  },
   {
     id: 'bingo',
     joke: 'Make a line. Shout. Annoy everyone.',
@@ -21,7 +32,6 @@ window.GAMES = [
     how: 'Slide left and right to land on every tile while the music gets faster and faster. The penguin is watching.',
     color: '#6a35dc',
     title: 'Moon Hop',
-    tag: 'New',
     players: '1 player',
     cover: 'covers/moon-hop.svg',
     best: { key: 'moon-hop-best', show: v => 'Best ' + v }

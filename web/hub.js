@@ -80,23 +80,9 @@
   }
 
   // ---------- me: the name is shared with the games ----------
-  const FACES = [ // background, skin, hair, hair style
-    ['#f0a0bf', '#ffd9c2', '#6b3a34', 'long'], ['#6cc4f5', '#f1bb94', '#2c2440', 'short'], ['#ffcb57', '#c98a63', '#33211f', 'curly'],
-    ['#8fd6a4', '#ffe0cb', '#e0793f', 'bun'], ['#a98bf5', '#a86d4b', '#1d1a2c', 'short'], ['#ff9b7a', '#eeb590', '#4a2c5e', 'long']];
-  function faceSvg([bg, skin, hair, style], i) {
-    const back = style === 'long' ? `<path d="M24 50c0-44 52-44 52 0v36H24z" fill="${hair}"/>` : style === 'bun' ? `<circle cx="50" cy="15" r="11" fill="${hair}"/>` : '';
-    const top = style === 'curly' ? [28, 39, 50, 61, 72].map((x, k) => `<circle cx="${x}" cy="${[37, 27, 23, 27, 37][k]}" r="11" fill="${hair}"/>`).join('') : `<path d="M27 50c-4-36 50-38 46 0-3-10-9-14-15-16-8 6-20 7-26 6-3 3-4 6-5 10z" fill="${hair}"/>`;
-    return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="f${i}" cx=".4" cy=".35" r=".75"><stop offset=".4" stop-color="${skin}"/><stop offset="1" stop-color="#b5654f"/></radialGradient></defs><rect width="100" height="100" fill="${bg}"/>${back}<path d="M18 104c2-24 18-28 32-28s30 4 32 28z" fill="#3a3d66"/><rect x="42" y="66" width="16" height="16" rx="7" fill="${skin}"/><ellipse cx="50" cy="51" rx="23" ry="25" fill="url(#f${i})"/>${top}<g fill="#2a2035"><ellipse cx="41" cy="54" rx="3.800" ry="4.800"/><ellipse cx="59" cy="54" rx="3.800" ry="4.800"/></g><g fill="#fff"><circle cx="42.500" cy="52" r="1.500"/><circle cx="60.500" cy="52" r="1.500"/></g><path d="M44 65q6 5 12 0" stroke="#a2453f" stroke-width="2.600" stroke-linecap="round" fill="none"/></svg>`;
-  }
-  let face = Math.min(5, Math.max(0, load('crew-face') | 0));
-  function drawMe() {
-    $('whoFace').innerHTML = faceSvg(FACES[face], 'me'); $('whoName').textContent = load('pyramid-name') || 'Add your name';
-    [...$('faces').children].forEach((b, i) => b.setAttribute('aria-pressed', i === face));
-  }
-  FACES.forEach((f, i) => {
-    const b = el('button'); b.type = 'button'; b.setAttribute('aria-label', 'Character ' + (i + 1)); b.innerHTML = '<span class="avatar">' + faceSvg(f, i) + '</span>';
-    b.onclick = () => { face = i; save('crew-face', i); drawMe(); }; $('faces').append(b);
-  });
+  const Faces = window.Faces;
+  function drawMe() { $('whoFace').replaceChildren(Faces.pic(Faces.mine())); $('whoName').textContent = load('pyramid-name') || 'Add your name'; }
+  Faces.chooser($('faces'), drawMe);
   $('myName').oninput = () => { save('pyramid-name', $('myName').value.trim()); drawMe(); };
   $('who').onclick = () => { location.hash = 'me'; };
 

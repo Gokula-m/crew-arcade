@@ -4,14 +4,16 @@ import { randomUUID } from 'crypto';
 import { MAX_PLAYERS } from './web/games/pyramid-bingo/engine.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', GRACE_MS = 25000, MAX_PER_SEC = 60;
-const cleanName = s => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12) || 'Player';
+export const cleanName = s => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12) || 'Player';
+export const pick = n => Number.isInteger(n) && n >= 0 && n < 64 ? n : 0; // character and background, as numbers
+
+export function newCode(taken) { let code; do code = Array.from({ length: 5 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join(''); while (taken.has(code)); return code; }
 
 // space: the address players connect to. Table: the rules; Table.MOVES lists what a player may send.
 export function openRooms(server, space, Table) {
   const io = server.of(space), rooms = new Map();
   const newRoom = () => {
-    let code; do code = Array.from({ length: 5 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join(''); while (rooms.has(code));
-    const room = { code, seats: new Map() }; // player id -> { key, socket, color, timer }
+    const code = newCode(rooms), room = { code, seats: new Map() }; // player id -> { key, socket, timer }
     room.table = new Table(() => io.to(code).emit('state', { ...room.table.view(), code, host: room.table.players[0]?.id }));
     rooms.set(code, room); return room;
   };
@@ -56,10 +58,9 @@ export function openRooms(server, space, Table) {
       enter(r, d, reply);
     });
     const enter = (r, d, reply) => {
-      const pid = randomUUID().slice(0, 8), used = new Set([...r.seats.values()].map(s => s.color));
-      const color = [0, 1, 2, 3, 4].find(c => !used.has(c));
-      r.seats.set(pid, { key: randomUUID(), color });
-      sit(r, pid, reply); r.table.add(pid, cleanName(d.name), { color });
+      const pid = randomUUID().slice(0, 8);
+      r.seats.set(pid, { key: randomUUID() });
+      sit(r, pid, reply); r.table.add(pid, cleanName(d.name), { face: pick(d.face), tint: pick(d.tint) });
     };
     on('start', d => { if (room && room.table.players[0]?.id === id) room.table.start(d.size); });
     for (const [move, field] of Object.entries(Table.MOVES)) on(move, d => room?.table[move](id, d[field]));

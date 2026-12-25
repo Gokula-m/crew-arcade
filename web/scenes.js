@@ -180,5 +180,5 @@
     })(performance.now() + 40);
     return { change() { i = next(); cv.dataset.scene = i; last = 0; return i; }, get now() { return i; } };
   }
-  window.Scenes = { LIST, draw, next, page };
+  window.Scenes = { LIST, put, draw, next, page };
 })();

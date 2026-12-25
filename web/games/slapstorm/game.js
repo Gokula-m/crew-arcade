@@ -9,10 +9,11 @@ const DODGE={Easy:.03,Normal:.1,Hard:.22},HIP=470,GY=545,R=38,INK='#2b1646',EDGE
 const MSG=["WOW!","NICE HIT!","SUPER SLAP!","WHAT WAS THAT?!","PERFECT!","CRAZY HIT!","BOOM!","UNBELIEVABLE!","SLAP MASTER!","ABSOLUTE LEGEND!","WHAT A HIT!","SMACK!"];
 const HURT=["OWWW!","MY FACE!","WHY?!","AYYY!","OOF!","MY NOSE!"],MISS=["WHIFF!","TOO SLOW!","MISSED!","NOPE!"];
 let S='setup',step='menu',diff='Normal',mode='solo',me=0,best=0,lastMsg=-1,muted=false,ac=null,G,net=null;
+const AVLM=[.328,.4375,.672,.4375,.5,.72],avs=[null,null],pics={},avPic=k=>pics[k]||(pics[k]=Faces.image(k)); // characters from the lobby
 const names=['Player','Bonkers'],imgs=[null,null],skins=['#ffc58a','#ffc233'],my={img:null,skin:'#ffc58a'},opp={img:null,skin:'#ffc233'},lms=[null,null],lcs=[null,null],mcs=[null,null],DEF=[.31,.44,.69,.44,.5,.75];
 try{best=+localStorage.getItem('ss_best')||0}catch(e){}
 const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2,back=t=>1+2.7*Math.pow(t-1,3)+1.7*Math.pow(t-1,2),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
-function mk(i){return{i,dir:i?-1:1,x:i?292:68,x0:i?292:68,lx:0,wp:null,wcool:0,egg:0,pcool:0,belly:0,sp:0,name:names[i],img:imgs[i],skin:skins[i],shirt:i?'#ff7a2f':'#5b3df5',pants:i?'#3b2f5c':'#27346b',score:0,combo:0,bestCombo:0,lastHit:-9,atk:0,hit:0,miss:0,dodges:0,bestAtk:0,dmg:0,cool:0,arm:null,kx:0,rot:0,sq:0,stun:0,crit:false,ox:0,oy:0,dT:0,dCD:0,pend:null,lean:0,mark:0,joy:0,lm:lms[i],lc:lcs[i],mc:mcs[i],nb:1+Math.random()*3,stunMax:0}}
+function mk(i){return{i,dir:i?-1:1,x:i?292:68,x0:i?292:68,lx:0,wp:null,wcool:0,egg:0,pcool:0,belly:0,sp:0,name:names[i],img:imgs[i],av:imgs[i]?null:avs[i],skin:skins[i],shirt:i?'#ff7a2f':'#5b3df5',pants:i?'#3b2f5c':'#27346b',score:0,combo:0,bestCombo:0,lastHit:-9,atk:0,hit:0,miss:0,dodges:0,bestAtk:0,dmg:0,cool:0,arm:null,kx:0,rot:0,sq:0,stun:0,crit:false,ox:0,oy:0,dT:0,dCD:0,pend:null,lean:0,mark:0,joy:0,lm:lms[i],lc:lcs[i],mc:mcs[i],nb:1+Math.random()*3,stunMax:0}}
 const fresh=()=>({t:0,phase:'idle',clock:3,lastC:0,paused:false,F:[mk(0),mk(1)],parts:[],txt:[],shake:0,flash:0,drag:null});
 function sfx(f,d,type='square',v=.08,s=0){if(muted)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);if(s)o.frequency.exponentialRampToValueAtTime(s,n+d);a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(a);a.connect(ac.destination);o.start();o.stop(n+d)}catch(e){}}
 const LP=(f,lx,ly)=>{const hy=HIP+f.oy*.6,bx=f.x+f.kx*.8+f.ox,c=Math.cos(f.lean),s=Math.sin(f.lean);return{x:bx+lx*c-ly*s,y:hy+lx*s+ly*c}};
@@ -86,7 +87,7 @@ const retr=A=>{A.ph='ret';A.p=0;A.fx=A.rx;A.fy=A.ry};
 function update(dt){
  const F=G.F,guest=mode==='guest';
  if(G.phase==='count'){G.clock-=dt;if(G.clock<=0){G.phase='go';G.clock=CFG.dur;say('GO!',W/2,300,'#ffd400',72)}else if(Math.ceil(G.clock)!==G.lastC){G.lastC=Math.ceil(G.clock);sfx(440,.1)}}
- else if(G.phase==='go'){G.clock-=dt;if(G.clock<=0){G.clock=0;G.phase='end';if(!guest)endRound();else setTimeout(()=>{if(S==='play')endRound()},3000)}}
+ else if(G.phase==='go'){G.clock-=dt;if(G.clock<=0){G.clock=0;G.phase='end';if(!guest)endRound();else{const r=G;setTimeout(()=>{if(S==='play'&&G===r)endRound()},3000)/* not if a rematch has begun */}}}
  G.t+=dt;
  {const el=CFG.dur-G.clock,bn=G.phase==='go'&&((el>=15&&el<55)||(el>=70&&el<110));
   if(bn!==!!G.bonus){G.bonus=bn;setCtl();if(bn){sub('BONUS ROUND!','Throw EGGS and swing the LATHI!','⏱ 40 seconds',3.5);sfx(500,.2,'square',.07,1000);setTimeout(()=>sfx(800,.3,'square',.07,1400),180)}else if(G.phase==='go')sub('BONUS OVER','Back to slaps only','',2)}}
@@ -122,14 +123,18 @@ function update(dt){
 const statsOf=()=>G.F.map(f=>[f.score,f.combo,f.bestCombo,f.hit,f.atk,f.miss,f.dodges,f.bestAtk,f.dmg,f.sp]);
 function setStats(a){if(!Array.isArray(a))return;a.slice(0,2).forEach((s,i)=>{if(!Array.isArray(s))return;const f=G.F[i];[f.score,f.combo,f.bestCombo,f.hit,f.atk,f.miss,f.dodges,f.bestAtk,f.dmg,f.sp]=s.map(n=>+n||0)})}
 function ttl(f){const c=f.atk?f.hit/f.atk:0;if(f.score>=450&&c>=.7)return'ULTIMATE CHAMPION';if(f.bestCombo>=10)return'COMBO MASTER';if(f.score>=350)return'SLAP KING';if(f.dodges>=8)return'THE DODGE MASTER';if(c>=.6&&f.atk>20)return'PERFECT STRIKER';if(f.score>=150)return'SUPER HITTER';return'BEGINNER BUT DANGEROUS'}
+// Points for this room only, worked out the same way on both phones.
+function roomScore(a,b){if(!net)return;const s=[a.score,b.score];net.rounds++;
+ const rows=s.map((v,i)=>{const place=v>=s[1-i]?1:2,gained=Faces.POINTS[place-1];net.pts[i]+=gained;if(v>s[1-i])net.wins[i]++;return{name:i===me?'You':G.F[i].name,face:avs[i]?avs[i].face:0,tint:avs[i]?avs[i].tint:0,img:imgs[i],place,gained,points:net.pts[i],wins:net.wins[i],detail:v+' pts'}});
+ Faces.podium($('pod'),rows,net.rounds)}
 function endRound(){
  if(S==='over')return;bgStop();const[a,b]=G.F;G.F.forEach(f=>f.arm=null);S='over';G.phase='end';
  if(mode==='host')send('end',{f:statsOf()});
  const acc=f=>(f.atk?Math.round(f.hit/f.atk*100):0)+'%',st=$('stats');let rows;
  if(!a.score&&!b.score&&mode==='solo'&&!a.atk){}
- if(mode!=='solo'){$('win').textContent=a.score===b.score?'DRAW!':(a.score>b.score?a:b).name+' WINS!';$('title').textContent=a.name+': '+ttl(a)+' | '+b.name+': '+ttl(b);
+ if(mode!=='solo'){$('win').textContent=a.score===b.score?'DRAW!':(a.score>b.score?a:b).name+' WINS!';$('title').textContent='';roomScore(a,b);
   st.style.gridTemplateColumns='1.3fr 1fr 1fr';rows=[['',a.name,b.name],['Score',a.score,b.score],['Hits',a.hit,b.hit],['Accuracy',acc(a),acc(b)],['Best combo',a.bestCombo,b.bestCombo],['Dodges',a.dodges,b.dodges],['Gut punches',a.sp,b.sp]]}
- else{if(a.score>best){best=a.score;try{localStorage.setItem('ss_best',best)}catch(e){}}$('win').textContent=a.score+' pts';$('title').textContent=ttl(a);st.style.gridTemplateColumns='1fr 1fr';
+ else{$('pod').replaceChildren();if(a.score>best){best=a.score;try{localStorage.setItem('ss_best',best)}catch(e){}}$('win').textContent=a.score+' pts';$('title').textContent=ttl(a);st.style.gridTemplateColumns='1fr 1fr';
   rows=[['Hits',a.hit],['Attacks',a.atk],['Accuracy',acc(a)],['Best combo',a.bestCombo],['Best slap',a.bestAtk],['Gut punches',a.sp],['Best score',best]]}
  st.replaceChildren(...rows.flatMap(r=>r.map((v,i)=>{const e=document.createElement(i?'b':'span');e.textContent=v;return e})));
  const ag=$('again');ag.disabled=mode==='guest';ag.textContent=mode==='guest'?'Waiting for host…':'Rematch';
@@ -137,7 +142,8 @@ function endRound(){
  setTimeout(()=>{if(S==='over'){$('over').classList.remove('hide');$('hud').classList.add('hide');$('ctl').classList.add('hide')}},700);
 }
 // ---------- drawing ----------
-const asg=(i,o)=>{imgs[i]=o.img;skins[i]=o.skin;lms[i]=o.lm||null;lcs[i]=o.lc||null;mcs[i]=o.mc||null};
+const wear=(i,a)=>{avs[i]=a;if(a&&!imgs[i]){avPic(a.face);skins[i]=Faces.skin(a.face);lms[i]=AVLM;lcs[i]=mcs[i]=null}};
+const asg=(i,o)=>{imgs[i]=o.img;skins[i]=o.skin;lms[i]=o.lm||null;avs[i]=null;lcs[i]=o.lc||null;mcs[i]=o.mc||null};
 function sampleC(c,u,v){try{const x=cl(u*128-3,0,122)|0,y=cl(v*128-3,0,122)|0,d=c.getContext('2d').getImageData(x,y,6,6).data;let r=0,gg=0,b=0;const n=d.length/4;for(let k=0;k<d.length;k+=4){r+=d[k];gg+=d[k+1];b+=d[k+2]}return`rgb(${r/n|0},${gg/n|0},${b/n|0})`}catch(e){return null}}
 function prep(o,c,lm){o.lm=lm;o.lc=sampleC(c,lm[0],lm[1]+.09)||o.skin;o.mc=sampleC(c,lm[4],lm[5]+.12)||o.skin}
 function expr(f,E,M,iod){
@@ -233,8 +239,9 @@ function person(f){
 function face(f,p){
  g.save();g.translate(p.x,p.y);const w=Math.sin(G.t*30)*(f.stun>0?.05:0);g.rotate(f.rot);g.scale(1+f.sq*.2+w,1-f.sq*.15-w);
  const L=f.lm||DEF,P=i=>(i-.5)*2*R,E2=[[P(L[0]),P(L[1])],[P(L[2]),P(L[3])]],M2=[P(L[4]),P(L[5])],iod=Math.hypot(E2[1][0]-E2[0][0],E2[1][1]-E2[0][1]),rx=R*.92,e=[E2[0][0],E2[1][0]],ey=(E2[0][1]+E2[1][1])/2;
+ const av=f.av&&avPic(f.av.face);if(av&&av.width)g.drawImage(av,-R*1.5625,-R*1.6875,R*3.125,R*3.125);
  g.save();g.beginPath();g.ellipse(0,0,rx,R,0,0,6.28);g.clip();
- if(f.img)g.drawImage(f.img,-R,-R,2*R,2*R);
+ if(f.av){}else if(f.img)g.drawImage(f.img,-R,-R,2*R,2*R);
  else{g.fillStyle=f.skin;g.fillRect(-R,-R,2*R,2*R);g.fillStyle=INK;g.beginPath();g.ellipse(0,-R*.6,R,R*.5,0,0,6.28);g.fill();
   for(const x of e){g.fillStyle='#fff';g.beginPath();g.ellipse(x,ey,8,10,0,0,6.28);g.fill();g.fillStyle=INK;g.beginPath();g.arc(x,ey+2,4,0,6.28);g.fill()}
   g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(-9,R*.5);g.quadraticCurveTo(0,R*.6,9,R*.5);g.stroke()}
@@ -246,7 +253,7 @@ function face(f,p){
  if(f.egg>0){const gr=1-Math.min(1,f.egg/4);g.globalAlpha=Math.min(1,f.egg);g.fillStyle='rgba(255,252,235,.92)';g.beginPath();g.ellipse(R*.1,-R*.2,R*.62,R*.42,.2,0,6.28);g.fill();g.beginPath();g.ellipse(-R*.35,R*.05,R*.28,R*.22,0,0,6.28);g.fill();
   g.fillStyle='#ffc400';g.beginPath();g.ellipse(R*.15,-R*.22,R*.22,R*.2,0,0,6.28);g.fill();g.fillStyle='rgba(255,255,255,.7)';g.beginPath();g.arc(R*.08,-R*.3,R*.06,0,6.28);g.fill();
   g.fillStyle='rgba(255,252,235,.9)';for(const dx of[-.3,0,.35]){const l=R*(.3+gr*.8);g.fillRect(R*dx-3,-R*.1,6,l);g.beginPath();g.arc(R*dx,-R*.1+l,4,0,6.28);g.fill()}g.globalAlpha=1}
- g.restore();g.lineWidth=4;g.strokeStyle=EDGE;g.beginPath();g.ellipse(0,0,rx,R,0,0,6.28);g.stroke();g.restore();
+ g.restore();if(!f.av){g.lineWidth=4;g.strokeStyle=EDGE;g.beginPath();g.ellipse(0,0,rx,R,0,0,6.28);g.stroke()}g.restore();
  if(f.stun>0)for(let i=0;i<4;i++){const a=G.t*7+i*1.57;star(p.x+Math.cos(a)*(R+4),p.y-R*.85+Math.sin(a)*8,7,'#ffd400')}
 }
 function armDraw(f){const A=f.arm;if(!A)return;const sh=shoulder(f),Hh={x:sh.x+A.rx,y:sh.y+A.ry},st=cl(Math.hypot(A.rx,A.ry)/300,0,1);
@@ -262,7 +269,7 @@ function T(s,x,y,sz,c,al='center'){g.textAlign=al;g.font='800 '+sz+'px Figtree,s
 const full=()=>g.fillRect(-OX-20,-OY-20,W+2*OX+40,H+OY+OB+40);
 function chunk(x,y,w,h,r,c){g.fillStyle='rgba(20,22,46,.84)';g.beginPath();g.roundRect(x,y,w,h,12);g.fill()}
 function panel(f,x,L,big,small){const w=128,x0=L?x:x-w;g.save();chunk(x0,8,w,52,17,f.shirt);
- const ax=L?x0+27:x0+w-27;g.save();g.beginPath();g.arc(ax,33,19,0,6.28);g.clip();if(f.img)g.drawImage(f.img,ax-19,14,38,38);else{g.fillStyle=f.skin;g.fillRect(ax-19,14,38,38);g.fillStyle=INK;g.beginPath();g.ellipse(ax,17,19,9,0,0,6.28);g.fill();for(const d of[-6,6]){g.beginPath();g.arc(ax+d,33,2.6,0,6.28);g.fill()}g.strokeStyle=INK;g.lineWidth=2.4;g.beginPath();g.arc(ax,37,6,.3,2.84);g.stroke()}g.restore();
+ const ax=L?x0+27:x0+w-27;g.save();g.beginPath();g.arc(ax,33,19,0,6.28);g.clip();if(f.av){g.fillStyle='#8fa0d8';g.fillRect(ax-19,14,38,38);g.drawImage(avPic(f.av.face),ax-19,14,38,38)}else if(f.img)g.drawImage(f.img,ax-19,14,38,38);else{g.fillStyle=f.skin;g.fillRect(ax-19,14,38,38);g.fillStyle=INK;g.beginPath();g.ellipse(ax,17,19,9,0,0,6.28);g.fill();for(const d of[-6,6]){g.beginPath();g.arc(ax+d,33,2.6,0,6.28);g.fill()}g.strokeStyle=INK;g.lineWidth=2.4;g.beginPath();g.arc(ax,37,6,.3,2.84);g.stroke()}g.restore();
  g.strokeStyle=EDGE;g.lineWidth=3;g.beginPath();g.arc(ax,33,19,0,6.28);g.stroke();
  const tx=L?x0+51:x0+w-51,ln='Figtree,sans-serif';g.textAlign=L?'left':'right';g.fillStyle='#fff';g.font='700 12px '+ln;g.fillText(f.name.length>9?f.name.slice(0,9)+'…':f.name,tx,25);
  g.fillStyle='#fff';g.font='800 25px Figtree,sans-serif';g.fillText(big,tx,49);const w2=g.measureText(big).width;g.fillStyle='#fff';g.font='500 11px '+ln;g.fillText(small,tx+(L?w2+6:-w2-6),48);g.restore()}
@@ -273,7 +280,7 @@ function draw(){
  g.setTransform(K*PX,0,0,K*PX,OX*K*PX,OY*K*PX);g.save();if(G.shake)g.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);
  drawBG(G.bg|0);
  for(const f of G.F)person(f);for(const f of G.F){armDraw(f);wpDraw(f)}dragDraw();
- for(const f of G.F){const h=head(f);T(f.name,cl(h.x,50,W-50),h.y-R-12,20,mode!=='solo'&&f.i===me?'#ffd400':'#fff')}
+ for(const f of G.F){const h=head(f);T(f.name,cl(h.x,50,W-50),h.y-R-(f.av?26:12),20,mode!=='solo'&&f.i===me?'#ffd400':'#fff')}
  for(const q of G.parts){g.globalAlpha=1-q.t/q.life;if(q.star)star(q.x,q.y,8,q.c);else{g.fillStyle=q.c;g.beginPath();g.arc(q.x,q.y,3,0,6.28);g.fill()}}g.globalAlpha=1;
  for(const q of G.txt){const k=q.t,sc=k<.15?back(k/.15):1;g.save();g.globalAlpha=Math.min(1,(1-k)*2.2);g.translate(q.x,q.y-k*40);g.scale(sc,sc);T(q.s,0,0,q.sz,q.c);g.restore()}
  if(G.flash){g.fillStyle='rgba(255,255,255,'+G.flash+')';full()}
@@ -353,7 +360,7 @@ const nm=id=>$(id).value.trim().slice(0,16);
 try{$('pn').value=localStorage.getItem('pyramid-name')||'Player'}catch(e){}
 $('primary').onclick=()=>{
  const a=nm('pn');if(!a){$('err').textContent='Please enter your name.';return}names[0]=a;
- if(step==='solo'){const b=nm('on');if(!b){$('err').textContent='Please enter the opponent’s name.';return}names[1]=b;asg(0,my);asg(1,opp);mode='solo';me=0;sfx(600,.08);begin()}
+ if(step==='solo'){const b=nm('on');if(!b){$('err').textContent='Please enter the opponent’s name.';return}names[1]=b;asg(0,my);asg(1,opp);wear(0,Faces.mine());if(!opp.img)wear(1,{face:Faces.others(1)[0],tint:0});mode='solo';me=0;sfx(600,.08);begin()}
  else if(step==='host')openNet('host');
  else{const c=$('rc').value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(c)){$('err').textContent='Room codes have 5 letters or numbers.';return}openNet('guest',c)}};
 function begin(bgi){G=fresh();G.bg=bgi===undefined?pickBG():bgi;bgPlay();G.phase='count';G.clock=3;S='play';['setup','over','dc'].forEach(k=>$(k).classList.add('hide'));$('hud').classList.remove('hide');
@@ -370,7 +377,7 @@ async function openNet(role,code){
  try{room=await getRoomAPI()}catch(e){}
  if(!room){$('err').textContent='Online play isn’t available right now. The game server is not configured or can’t be reached.';return}
  code=code||rcode();let rm;try{rm=await room.join('ss-'+code.toLowerCase())}catch(e){$('err').textContent='Couldn’t open the room. Check your connection and try again.';return}
- mode=role;me=role==='host'?0:1;{const mn=names[0];names[me]=mn;names[1-me]='Friend';asg(me,my);asg(1-me,{img:null,skin:'#ffc233'})}net={rm,code,role,peer:null,mine:null,have:false,peerHas:false,chunks:{},n:0,seen:performance.now(),un:[],gid:0,pn:'',joined:performance.now()};
+ mode=role;me=role==='host'?0:1;{const mn=names[0];names[me]=mn;names[1-me]='Friend';asg(me,my);asg(1-me,{img:null,skin:'#ffc233'});wear(me,Faces.mine())}net={rm,code,role,peer:null,mine:null,have:false,peerHas:false,chunks:{},n:0,seen:performance.now(),un:[],gid:0,pn:'',rounds:0,pts:[0,0],wins:[0,0],joined:performance.now()};
  const own=my.img;if(own){const c=document.createElement('canvas');c.width=c.height=112;c.getContext('2d').drawImage(own,0,0,112,112);const u=c.toDataURL('image/jpeg',.55).split(',')[1];net.mine=u.match(/.{1,2800}/g)}
  net.peerHas=!net.mine;
  for(const t of['hello','img','start','atk','dodge','launch','hit','miss','dd','sync','end','ping','bye'])net.un.push(rm.on(t,m=>{if(!net||m.isMe)return;const d=m.data&&typeof m.data==='object'?m.data:{};
@@ -381,15 +388,15 @@ async function openNet(role,code){
  net.tm=setInterval(tick,1000);tick()}
 function tick(){if(!net)return;const T=performance.now();
  if(S==='play'||S==='over'){send('ping',{});if(T-net.seen>7000&&$('dc').classList.contains('hide')&&S==='play'){$('dc').classList.remove('hide')}return}
- send('hello',{r:net.role,n:names[me],lm:my.lm||null,ok:net.have,g:net.role==='host'?net.peer:null});
+ send('hello',{r:net.role,n:names[me],f:my.img?null:[avs[me].face,avs[me].tint],lm:my.lm||null,ok:net.have,g:net.role==='host'?net.peer:null});
  if(net.mine&&!net.peerHas)net.mine.forEach((d,k)=>send('img',{k,n:net.mine.length,d}));
  if(net.role==='guest'&&!net.peer&&T-net.joined>7000){leave();go('join');$('err').textContent='No room found with that code. Check it and try again.'}}
-function lobbyUI(){if(!net)return;const L=$('lst');L.replaceChildren();const row=t=>{const d=document.createElement('div');d.textContent=t;L.appendChild(d)};
- row('You: '+names[me]+(imgs[me]?' ✓':''));row(net.peer?'Friend: '+(net.pn||'…')+(net.have||!net.hasImg?' ✓':' (loading photo…)'):'Friend: waiting…');
+function lobbyUI(){if(!net)return;const L=$('lst');L.replaceChildren();const row=(t,i)=>{const d=document.createElement('div');if(imgs[i]||avs[i])d.append(Faces.pic({...avs[i],img:imgs[i]}));d.append(t);L.appendChild(d)};
+ row('You: '+names[me]+(imgs[me]?' ✓':''),me);row(net.peer?'Friend: '+(net.pn||'…')+(net.have||!net.hasImg?' ✓':' (loading photo…)'):'Friend: waiting…',net.peer?1-me:-1);
  $('lstart').disabled=!(net.role==='host'&&net.peer)}
 function onMsg(t,d){
  const o=1-me;
- if(t==='hello'){net.pn=String(d.n||'').slice(0,16);if(Array.isArray(d.lm)&&d.lm.length===6)net.plm=d.lm.map(n=>cl(+n||0,0,1));names[o]=net.pn||'Friend';net.peerHas=!!d.ok||!net.mine;if(d.s)net.hasImg=true;lobbyUI()}
+ if(t==='hello'){net.pn=String(d.n||'').slice(0,16);if(Array.isArray(d.lm)&&d.lm.length===6)net.plm=d.lm.map(n=>cl(+n||0,0,1));names[o]=net.pn||'Friend';if(Array.isArray(d.f)&&(!avs[o]||avs[o].face!==(d.f[0]|0)))wear(o,{face:d.f[0]|0,tint:d.f[1]|0});net.peerHas=!!d.ok||!net.mine;if(d.s)net.hasImg=true;lobbyUI()}
  else if(t==='img'){if(typeof d.d!=='string'||d.d.length>3000||!/^[A-Za-z0-9+/=]*$/.test(d.d)||!(d.n>0&&d.n<=4))return;net.hasImg=true;net.chunks[d.k|0]=d.d;net.n=d.n|0;
   if(!net.have&&Object.keys(net.chunks).length===net.n){const u='data:image/jpeg;base64,'+Array.from({length:net.n},(_,k)=>net.chunks[k]||'').join('');const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;c.getContext('2d').drawImage(im,0,0,128,128);imgs[o]=c;avgSkin(c,o);{const q={skin:skins[o]};prep(q,c,net.plm||DEF);lms[o]=q.lm;lcs[o]=q.lc;mcs[o]=q.mc}net.have=true;lobbyUI();tick()};im.src=u}}
  else if(t==='start'){if(net.role==='guest'&&d.id!==net.gid){net.gid=d.id;begin(d.bg&7)}}
@@ -410,7 +417,7 @@ function startMatch(){if(!net||!net.peer)return;tick();/* say hello first, so a 
 $('lstart').onclick=startMatch;
 $('copy').onclick=async()=>{const c=net&&net.code;if(!c)return;try{await navigator.clipboard.writeText(c);$('copy').textContent='Copied!'}catch(e){$('copy').textContent=c}setTimeout(()=>$('copy').textContent='Copy code',1500)};
 const BGM_SRC='assets/bgm.mp3';
-fit();G=fresh();G.bg=pickBG();go('menu');requestAnimationFrame(loop);
+Faces.button($('myFace'));fit();G=fresh();G.bg=pickBG();go('menu');requestAnimationFrame(loop);
 // the lobby's shortcuts open ?create or ?join=CODE
 const from=new URLSearchParams(location.search);if(from.has('join')){go('join');$('rc').value=from.get('join')}else if(from.has('create'))go('host');
 })();

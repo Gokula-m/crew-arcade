@@ -3,13 +3,12 @@
 import { Voice } from './voice.js';
 
 export const $ = id => document.getElementById(id);
-const SERVER = (window.SLAP_SERVER_URL || '').replace(/\/$/, '');
-const COLORS = ['#ff9fb0', '#8fc4f5', '#8fd6a4', '#c3b1f7', '#f6c98a'];
+export const SERVER = (window.SLAP_SERVER_URL || '').replace(/\/$/, '');
 const MIC = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.500A3.500 3.500 0 0 0 6.500 5v4.500a3.500 3.500 0 0 0 7 0V5A3.500 3.500 0 0 0 10 1.500zM3.500 9a6.500 6.500 0 0 0 5.300 6.400V18.500h2.400v-3.100A6.500 6.500 0 0 0 16.500 9h-2.200a4.300 4.300 0 0 1-8.600 0z"/>';
 const micIcon = on => MIC + (on ? '' : '<path d="M2.500 2.500l15 15" stroke="#2b2f58" stroke-width="4.500"/><path d="M2.500 2.500l15 15" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/>') + '</svg>';
 
 export const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
-$('name').value = store.get('pyramid-name') || '';
+$('name').value = store.get('pyramid-name') || ''; window.Faces.button($('myFace'));
 export const myName = () => { const n = $('name').value.trim() || 'Player'; store.set('pyramid-name', $('name').value.trim()); return n; };
 export const picked = box => box.querySelector('[aria-pressed=true]').dataset.v;
 export function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
@@ -17,14 +16,16 @@ export function speak(n) {
   try { const u = new SpeechSynthesisUtterance(String(n)); u.lang = 'en-IN'; u.rate = 1; u.pitch = 1.15; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
 }
 
-export function face(p, mine) {
-  const f = el('i', 'face', (mine ? myName() : p.name).slice(0, 1).toUpperCase()); f.style.setProperty('--c', COLORS[p.color % 5]);
+export function face(p) {
+  const f = el('i', 'face'); f.append(window.Faces.pic(p));
   f.insertAdjacentHTML('beforeend', '<svg class="tick" viewBox="0 0 20 20"><path d="M4 11l4 4 8-9"/></svg><svg class="hush" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5 5 15"/></svg>');
   return f;
 }
+// The end of a game: detail(p) says how far each player got.
+export const podium = (g, me, detail) => window.Faces.podium($('ranks'), g.players.map(p => ({ ...p, name: p.id === me ? 'You' : p.name, detail: detail(p) })), g.rounds);
 function talk(id, on) { document.querySelectorAll('[data-id="' + id + '"]').forEach(e => e.classList.toggle('talk', on)); }
 
-function loadClient() {
+export function loadClient() {
   return window.io ? Promise.resolve() : new Promise((ok, no) => {
     const s = document.createElement('script'); s.src = SERVER + '/socket.io/socket.io.js'; s.onload = ok; s.onerror = no; document.head.append(s);
   });
@@ -46,7 +47,7 @@ export async function enterRoom(how, code, h) {
   socket.on('signal', d => v.receive(d.from, d.data));
   socket.on('gone', d => { if (!seat || d.id !== seat.id) { v.drop(d.id); muted.delete(d.id); } });
   socket.on('mic', d => { d.on ? muted.delete(d.id) : muted.add(d.id); h.redraw(); });
-  const r = await ask(how, { name, code });
+  const r = await ask(how, { name, code, ...window.Faces.mine() });
   if (!r.ok) return fail(r.error || 'Couldn’t open the room. Try again.');
   $('create').disabled = $('join').disabled = false; note('');
   seat = r; const me = r.id;

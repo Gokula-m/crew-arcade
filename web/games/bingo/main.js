@@ -1,5 +1,5 @@
 import { Bingo, NUMBERS, LINES, linesOn, shuffled, goodCard } from './engine.js';
-import { $, el, store, myName, picked, face, speak, enterRoom, roomButtons } from '../../room.js';
+import { $, el, store, myName, picked, face, podium, speak, enterRoom, roomButtons } from '../../room.js';
 
 const WORD = 'BINGO', STRIKE = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M8 88 92 12"/></svg>';
 const scene = window.Scenes.page(.95); // the background changes for every game
@@ -76,8 +76,9 @@ $('solo').onclick = () => {
   for (const move of Object.keys(Bingo.MOVES)) self[move] = v => table[move]('you', v);
   $('mic').hidden = true;
   const quiet = table.onChange; table.onChange = () => {};
-  table.add('you', myName(), { color: 0 });
-  for (let i = 0; i < +picked($('bots')); i++) table.add('bot' + i, names[i], { bot: true, color: i + 1 });
+  const mine = window.Faces.mine(), faces = window.Faces.others(4);
+  table.add('you', myName(), window.Faces.mine());
+  for (let i = 0; i < +picked($('bots')); i++) table.add('bot' + i, names[i], { bot: true, face: faces[i], tint: mine.tint + i + 1 });
   table.onChange = quiet; self.start();
 };
 
@@ -91,7 +92,7 @@ function online(how, code) {
 // ---------- drawing ----------
 function playerCard(p, g) {
   const d = el('div', 'player'), playing = g.phase !== 'lobby';
-  d.dataset.id = p.id; d.append(face(p, p.id === me), el('b', '', p.id === me ? 'You' : p.name));
+  d.dataset.id = p.id; d.append(face(p), el('b', '', p.id === me ? 'You' : p.name));
   if (playing) d.append(el('span', 'left', g.phase === 'setup' ? (p.ready ? 'Ready' : '…') : WORD.slice(0, p.letters) || '–'));
   d.classList.toggle('turn', playing && g.turn === p.id); d.classList.toggle('away', p.away); d.classList.toggle('muted', muted.has(p.id));
   d.classList.toggle('done', g.phase === 'setup' ? p.ready : g.phase === 'scratch' && p.cells.includes(g.called));
@@ -147,11 +148,9 @@ function update(g) {
       const w = g.players.find(p => p.id === g.winner); // a win can also mean everyone else left
       $('overTitle').textContent = (w && w.letters === 5 ? 'BINGO! ' : '') + (won ? 'You win' : name(g.winner) + ' wins');
     }
-    $('ranks').replaceChildren(...[...g.players].sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.letters - a.letters).map(p => {
-      const li = el('li'); li.append(face(p, p.id === me), el('b', '', p.id === me ? 'You' : p.name), el('span', '', WORD.slice(0, p.letters) || 'no letters')); return li;
-    }));
+    podium(g, me, p => p.letters === 5 ? 'BINGO' : WORD.slice(0, p.letters) || 'no letters');
     const host = g.host === me, few = g.players.length < 2;
-    $('again').disabled = !host || few; $('again').textContent = few ? 'Everyone left' : host ? 'Play again' : 'Waiting for ' + name(g.host) + '…';
+    $('again').disabled = !host || few; $('again').textContent = few ? 'Everyone left' : host ? 'Rematch' : 'Waiting for ' + name(g.host) + '…';
     show('over');
   }
 }

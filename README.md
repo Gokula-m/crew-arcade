@@ -45,3 +45,11 @@ Use any host that runs Node 18+ (Render, Railway, Fly.io, a VPS): build with `np
 If you host `web/` on its own (GitHub Pages, Netlify), everything works except online play. For that, run the server elsewhere and put its URL in `web/games/slapstorm/config.js`.
 
 Before publishing, make sure you have the rights to Slapstorm's music, `web/games/slapstorm/assets/bgm.mp3`.
+
+## Characters and scores
+
+The 24 characters are drawn in `web/faces.js`; add one by adding a line to `LIST`. When a game ends, players get 10, 6, 3, 1 and 1 points. The server keeps the score only while the room is open, and nothing is stored after that.
+
+## Snake Battle
+
+`arenas.js` runs the online arenas and `web/games/snake-battle/engine.js` holds the rules, which the browser also uses for practice. "Play with everyone" puts up to 20 people in one arena and opens another when it is full. Computer snakes fill the space while few people are online.

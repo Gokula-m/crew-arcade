@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pyramid Bingo</title>
 <link rel="stylesheet" href="../../ui.css">
+<link rel="stylesheet" href="../../faces.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body style="--main: #bb692e">
@@ -26,7 +27,7 @@
   <h1 class="title">Pyramid Bingo</h1>
   <p class="how">One player calls a number. Everyone else scratches one of it. Clear your pyramid first to win.</p>
   <label for="name">Your name</label>
-  <input class="field" id="name" maxlength="12" autocomplete="off" placeholder="Player">
+  <div class="pair me"><button class="myface" id="myFace" type="button"></button><input class="field" id="name" maxlength="12" autocomplete="off" placeholder="Player"></div>
   <div class="group" id="online">
     <h2>With friends <small>2 to 5, with voice</small></h2>
     <button class="btn main" id="create">Create a room</button>
@@ -56,8 +57,8 @@
 
 <div class="cover" id="over" hidden><div class="box">
   <h1 class="title" id="overTitle"></h1>
-  <ul id="ranks"></ul>
-  <button class="btn main" id="again">Play again</button>
+  <div id="ranks"></div>
+  <button class="btn main" id="again">Rematch</button>
   <button class="btn quiet" id="overLeave">Leave</button>
 </div></div>
 
@@ -65,6 +66,7 @@
 <script src="../../android.js"></script>
 <script src="../slapstorm/config.js"></script>
 <script src="../../scenes.js"></script>
+<script src="../../faces.js"></script>
 <script type="module" src="main.js"></script>
 </body>
 </html>

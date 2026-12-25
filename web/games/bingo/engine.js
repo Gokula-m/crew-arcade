@@ -18,6 +18,8 @@ export class Bingo extends Table {
   canCall(n) { return NUMBERS.includes(n) && !this.history.includes(n); }
   won(p) { return p.card ? Math.min(5, linesOn(p.card, p.cells).length) : 0; } // letters earned so far
 
+  progress(p) { return p.letters * 10 + this.won(p); }
+
   start() {
     if (this.playing || this.players.length < 2) return false;
     this.players.forEach(p => Object.assign(p, { cells: [], letters: 0, card: null, auto: false, done: false }));

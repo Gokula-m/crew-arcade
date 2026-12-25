@@ -1,0 +1,23 @@
+@import url("../../room.css");
+.hero::before { background-image: url(../../covers/snake-battle.svg); }
+#arena { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+main#game { position: fixed; inset: 0; height: auto; display: block; padding: 0; pointer-events: none; }
+#game > * { position: absolute; } #game :is(button) { pointer-events: auto; }
+#board { left: 10px; top: 10px; width: 148px; padding: 8px 10px; border-radius: 14px; background: rgba(17, 18, 28, .66); font: 500 13px/1.5 var(--font); }
+#crowd { color: var(--dim); font-size: 13px; } #tops { margin: 2px 0 0; padding: 0; list-style: none; }
+#tops li { display: flex; gap: 6px; align-items: center; color: var(--dim); } #tops li.person { color: var(--text); } #tops li.me { color: var(--gold); font-weight: 700; }
+#tops i { width: 9px; height: 9px; border-radius: 50%; flex: none; } #tops span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #tops b { font-weight: 700; font-variant-numeric: tabular-nums; }
+#game #tools { right: 10px; top: 10px; }
+#roomBar { right: 60px; top: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+#game #roomCode { font: 800 22px/40px var(--font); padding: 0 12px; border-radius: 12px; background: rgba(17, 18, 28, .66); } #roomBar .btn { min-height: 34px; padding: 4px 12px; font-size: 14px; border-radius: 12px; }
+#feed { left: 50%; top: max(24%, 172px); transform: translateX(-50%); padding: 8px 16px; border-radius: 14px; background: rgba(17, 18, 28, .72); font-weight: 700; text-align: center; width: max-content; max-width: 88vw; transition: opacity .3s; } #feed.off { opacity: 0; }
+#map { left: 10px; bottom: max(10px, env(safe-area-inset-bottom)); width: 84px; height: 84px; border-radius: 14px; background: rgba(17, 18, 28, .6); }
+#size { left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); padding: 4px 14px; border-radius: 14px; background: rgba(17, 18, 28, .6); color: var(--dim); } #size b { font: 800 22px/1.2 var(--font); color: var(--text); font-variant-numeric: tabular-nums; }
+#boost { right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); width: 84px; height: 84px; border: 0; border-radius: 50%; background: rgba(210, 118, 26, .85); touch-action: none; display: grid; place-items: center; } #boost svg { width: 40px; fill: #fff; pointer-events: none; }
+#boost.on { filter: brightness(1.25); } #boost.empty { opacity: .4; }
+@media (hover: hover) and (pointer: fine) { #boost { width: 60px; height: 60px; } #boost svg { width: 28px; } }
+#over .how { text-align: center; } #over .sum { margin-top: 0; }
+#stats { display: flex; margin: 0; gap: 8px; } #stats div { flex: 1; text-align: center; padding: 10px 4px; border-radius: 14px; background: var(--bg); } #stats dd { margin: 0; font: 800 28px/1.1 var(--font); color: var(--gold); font-variant-numeric: tabular-nums; } #stats dt { font-size: 14px; color: var(--dim); }
+#menu .box { gap: 10px; }
+@media (max-height: 460px) { #feed { top: 14px; max-width: 46vw; } }
+@media (orientation: landscape) and (max-height: 620px) { #menu #open { align-self: start; } #menu .group:last-of-type { border: 0; padding: 0; } #menu .group#online { grid-column: 2; grid-row: 4 / span 2; } #over .box { max-width: 460px; gap: 8px; padding: 14px 20px; } }
